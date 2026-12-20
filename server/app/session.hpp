@@ -8,6 +8,7 @@
 #include "store/guests.hpp"
 #include "wire/codec.hpp"
 #include "wire/equipment_projection.hpp"
+#include "wire/identity.hpp"
 #include "world/world_instance.hpp"
 #include "world/world_snapshot.hpp"
 
@@ -29,7 +30,6 @@
 
 namespace florr::wire {
 struct ClientRequest;
-struct ReliableCommand;
 }
 
 namespace florr::app {
@@ -111,6 +111,18 @@ struct LogicalSession {
   auth::Challenge passkey_challenge;
   std::uint32_t epoch{}, world_tick{}, last_confirmed_tick{}, request_ack{}, reliable_sequence{2};
   std::uint32_t last_projection_tick{};
+  // Reliable effects share the publisher's ordered stream with world ticks.
+  // A receipt for a later tick on that same socket retires the preceding effects.
+  struct PendingReliable {
+    wire::ReliableCommand command;
+    std::uint64_t connection{};
+    std::uint32_t tick{};
+  };
+  std::deque<PendingReliable> pending_reliable;
+  std::size_t pending_reliable_bytes{};
+  [[nodiscard]] bool reliable_credit() const {
+    return pending_reliable.size() < 1024 && pending_reliable_bytes < 256 * 1024;
+  }
   // The original client opens on a start page until it asks to play. This
   // session state is the server's authority over that transition; it is not
   // inferred from a view flag or written into browser memory.
@@ -449,6 +461,9 @@ class Session {
   Result identify(const Bytes& frame);
   Result receive_receipt(const Bytes& frame);
   Result receive_reliable(const Bytes& frame);
+  void queue_reliable(std::span<const wire::ReliableCommand> commands);
+  void flush_reliable(std::vector<Bytes>& frames);
+  void mark_reliable(std::uint32_t tick);
   struct Feedback;
   void handle_request(const wire::ClientRequest& request, Feedback& feedback);
   void handle_input(const wire::ClientRequest& request);

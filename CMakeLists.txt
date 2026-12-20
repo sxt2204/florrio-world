@@ -338,6 +338,10 @@ if(BUILD_TESTING)
   target_link_libraries(world_session_test PRIVATE world_server)
   add_test(NAME world_session COMMAND world_session_test)
 
+  add_executable(world_reliable_feedback_test tests/native/reliable_feedback_test.cpp)
+  target_link_libraries(world_reliable_feedback_test PRIVATE world_server)
+  add_test(NAME world_reliable_feedback COMMAND world_reliable_feedback_test)
+
   add_executable(world_world_session_test tests/native/world_session_test.cpp)
   target_link_libraries(world_world_session_test PRIVATE world_server)
   target_compile_definitions(world_world_session_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")

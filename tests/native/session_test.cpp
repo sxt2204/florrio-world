@@ -118,8 +118,15 @@ struct Client {
   }
   std::uint32_t tick_ack() {
     const auto logical = consume(session.tick());
-    require(logical.size() == 1, "Identified connection must publish a tick");
-    wire::Reader snapshot(logical.front());
+    const Bytes* world{};
+    for (const auto& frame : logical) {
+      if (frame.front() == transport::world_snapshot) {
+        require(!world, "Ordinary tick emitted more than one world snapshot");
+        world = &frame;
+      }
+    }
+    require(world, "Identified connection must publish a tick");
+    wire::Reader snapshot(*world);
     require(snapshot.u8() == transport::world_snapshot && snapshot.varuint() == 0 &&
                 snapshot.varuint() > 1,
             "Tick changed epoch or did not advance");
@@ -733,10 +740,14 @@ void physical_resume(florr::app::Sessions& sessions) {
   const auto resume = wire::Writer{}.u8(transport::resume_hello).cstring(token).bytes;
   auto check_resume = [](Client& client, const florr::app::Result& result, std::uint32_t ack,
                          bool publisher = false) {
-    require(!result.close && result.frames.size() == 1,
-            "Resume reapplied identity/profile or failed");
+    require(!result.close && !result.frames.empty() && (publisher || result.frames.size() == 1),
+            "Resume failed or a nonpublisher emitted reliable effects");
     const auto logical = client.consume(result);
-    wire::Reader snapshot(logical.front());
+    for (std::size_t i = 0; i + 1 < logical.size(); ++i) {
+      require(publisher && logical[i].front() == transport::server_reliable,
+              "Publisher resume did not replay retained effects before its tick");
+    }
+    wire::Reader snapshot(logical.back());
     require(snapshot.u8() == transport::world_snapshot && snapshot.varuint() == 0,
             "Resume did not retain world epoch");
     const auto tick = snapshot.varuint();

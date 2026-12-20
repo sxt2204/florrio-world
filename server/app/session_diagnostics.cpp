@@ -114,6 +114,8 @@ std::string Session::diagnostic() const {
          ",\"eventCursor\":" + std::to_string(state.event_cursor) +
          ",\"wireEntities\":" + std::to_string(state.wire_handles.size()) +
          ",\"pendingProjections\":" + std::to_string(state.pending.size()) +
+         ",\"pendingReliable\":" + std::to_string(state.pending_reliable.size()) +
+         ",\"pendingReliableBytes\":" + std::to_string(state.pending_reliable_bytes) +
          ",\"currentController\":" +
          std::string(state_ && sessions_.current(state_) ? "true" : "false") +
          ",\"requestAck\":" + std::to_string(state.request_ack) +

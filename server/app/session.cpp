@@ -117,10 +117,11 @@ Result Session::unsupported(std::uint64_t code, std::string reason) {
       {++state_->reliable_sequence,
        wire::notice_command("W1 local world: this action is not available yet.")},
   }};
-  ++sent_;
-  return {{codec_.encode_server(wire::reliable_frame(state_->epoch, commands))},
-          false,
-          std::move(reason)};
+  queue_reliable(commands);
+  Result result{{}, false, std::move(reason)};
+  flush_reliable(result.frames);
+  sent_ += result.frames.size();
+  return result;
 }
 
 std::optional<std::string> Sessions::online_map(const std::string& identity) const {
@@ -275,6 +276,16 @@ Result Session::receive_receipt(const Bytes& frame) {
   // op2 confirms a bounded sent tick; neither changes request_ack.
   ++state_->receipts;
   if (frame[0] == transport::client_world_receipt) {
+    // Only a tick sent after these effects on the same TCP stream proves
+    // delivery. Another pooled socket's receipt (including tick zero) cannot.
+    if (receipt.value <= state_->world_tick) {
+      auto& pending = state_->pending_reliable;
+      while (!pending.empty() && pending.front().connection == connection_ &&
+             pending.front().tick != 0 && pending.front().tick <= receipt.value) {
+        state_->pending_reliable_bytes -= pending.front().command.command.size();
+        pending.pop_front();
+      }
+    }
     if (receipt.value < state_->receipt_floor) {
       ++state_->older_receipts;
     } else if (receipt.value > state_->world_tick) {
@@ -321,8 +332,49 @@ Result Session::notice(std::string message) {
   const std::array<wire::ReliableCommand, 1> commands{{
       {++state_->reliable_sequence, wire::notice_command(message)},
   }};
-  ++sent_;
-  return {{codec_.encode_server(wire::reliable_frame(state_->epoch, commands))}, false, {}};
+  queue_reliable(commands);
+  Result result;
+  flush_reliable(result.frames);
+  sent_ += result.frames.size();
+  return result;
+}
+
+void Session::queue_reliable(std::span<const wire::ReliableCommand> commands) {
+  if (!state_->reliable_credit()) {
+    throw std::runtime_error("Reliable feedback backlog exceeded");
+  }
+  for (const auto& command : commands) {
+    state_->pending_reliable_bytes += command.command.size();
+    state_->pending_reliable.push_back({command});
+  }
+}
+
+void Session::flush_reliable(std::vector<Bytes>& frames) {
+  if (!publishes() || state_->publisher_connection != connection_) return;
+  auto first = state_->pending_reliable.end();
+  while (first != state_->pending_reliable.begin() && std::prev(first)->connection != connection_) {
+    --first;
+  }
+  if (first == state_->pending_reliable.end()) return;
+  std::vector<wire::ReliableCommand> commands;
+  for (auto it = first; it != state_->pending_reliable.end(); ++it) {
+    auto& pending = *it;
+    commands.push_back(pending.command);
+    pending.connection = connection_;
+    pending.tick = 0;
+  }
+  if (!commands.empty()) {
+    frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
+  }
+}
+
+void Session::mark_reliable(std::uint32_t tick) {
+  if (!tick) return;
+  for (auto it = state_->pending_reliable.rbegin(); it != state_->pending_reliable.rend(); ++it) {
+    if (it->connection != connection_) continue;
+    if (it->tick) break;
+    it->tick = tick;
+  }
 }
 
 }  // namespace florr::app

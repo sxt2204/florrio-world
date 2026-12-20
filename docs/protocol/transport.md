@@ -54,6 +54,12 @@
 
 ## C→S请求
 
+本地操作结果与后续 profile 统一由 group 的发布 socket 按可靠 sequence 顺序发送；其他池成员只接收请求并排队回包。当前原件 `f5145:1388..1405` 把 `sequence <= owner+1440` 的命令传给 `f2418` 时置 skip-effects=1，因此跨 socket 的新结果先到会抑制旧结果。只重发请求或发送更新的 profile 无法修复这种遗漏。
+
+服务端保留未确认可靠命令及原 sequence，在发布连接接管或恢复时先重放，再发送新 tick。只有同一物理 socket 上、发送于结果之后的正数世界 tick 回执才能释放这些结果；其他 socket、tick0、未来 tick、错误 epoch 及 opaque 可靠回执均不能释放。正常 TCP 流内无需额外轮询重发。保留队列按1024条命令或256KiB设准入上限，最多再容纳一批有界请求的反馈；超限的新持久化请求在扣材料前关闭该 socket，原有结果仍可恢复。含未知命令的批次也会先保留已提交前缀的结果，不会只返回未知操作提示。
+
+回归用例为 `world_reliable_feedback`；`tools/client/plinko-protocol-probe.mjs` 执行原生 skip-effects 分支确认重复结果不再次结算待播放球；`npm run test:economy` 在原客户端制作提交后丢弃延迟的TCP结果流，验证恢复后结束等待并能继续制作。
+
 28项编号与完整payload见规格的 `clientCommands/clientPayloads`。主要为Ready93、input73、initialize27、initialize_reply90、nickname2、renderer_state68、renderer_scale87、chat16、world_loaded53。装备、制作、天赋、设置和Passkey均已重映射；不能与外层opcode、实体field或profile tag混用。
 
 原输入writer为 `f2215` 的对应函数：按钮varuint、方向f32、距离f32、控制u8、zoom f32，payload边界和相对极坐标语义未变。renderer_state的typed I仍旋转17位，本地只消费遥测边界。服务端只ACK连续且完整解析处理的请求，瞬时sequence0不推进累计ACK。

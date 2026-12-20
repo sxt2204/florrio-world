@@ -116,6 +116,11 @@ Result Session::receive_reliable(const Bytes& frame) {
                request.command != client_command::renderer_scale &&
                request.command != client_command::ready;
       })) {
+    // Bound retained feedback before accepting any new durable side effects.
+    // Closing this socket preserves earlier results for the native resume path.
+    if (!state_->reliable_credit()) {
+      throw std::runtime_error("Reliable feedback backlog exceeded");
+    }
     admission = sessions_.guests_.try_write_access();
     if (!admission) return {.retry = true};
   }
@@ -136,13 +141,6 @@ Result Session::receive_reliable(const Bytes& frame) {
     ++state_->accepted_requests;
     state_->request_ack = request.sequence;
   }
-  if (batch.opaque_tail) {
-    const auto& request = *batch.opaque_tail;
-    state_->last_unsupported_payload = core::hex_encode(request.bytes);
-    return unsupported(request.command, "Unsupported reliable request " +
-                                            std::to_string(request.command) + " at sequence " +
-                                            std::to_string(request.sequence));
-  }
   if (!feedback.name_error.empty()) {
     feedback.send(wire::notice_command(name_feedback(feedback.name_error)));
   }
@@ -152,12 +150,24 @@ Result Session::receive_reliable(const Bytes& frame) {
   if (feedback.profile_changed) {
     append_profile_commands(feedback.commands, state_->world_tick + 1);
   }
+  Result result;
   if (!feedback.commands.empty()) {
-    ++sent_;
-    return {
-        {codec_.encode_server(wire::reliable_frame(state_->epoch, feedback.commands))}, false, {}};
+    queue_reliable(feedback.commands);
+    // Pool members accept requests, but only the publisher delivers effects.
+    // Otherwise a later sequence on another socket can suppress this result.
+    if (state_->publisher_connection == connection_) flush_reliable(result.frames);
+    sent_ += result.frames.size();
   }
-  return {};
+  if (batch.opaque_tail) {
+    const auto& request = *batch.opaque_tail;
+    state_->last_unsupported_payload = core::hex_encode(request.bytes);
+    auto notice = unsupported(request.command, "Unsupported reliable request " +
+                                                 std::to_string(request.command) + " at sequence " +
+                                                 std::to_string(request.sequence));
+    result.reason = std::move(notice.reason);
+    for (auto& response : notice.frames) result.frames.push_back(std::move(response));
+  }
+  return result;
 }
 
 void Session::handle_request(const wire::ClientRequest& request, Feedback& feedback) {

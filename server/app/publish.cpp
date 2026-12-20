@@ -69,6 +69,7 @@ Bytes Session::encode_snapshot(std::uint32_t tick, std::span<const std::uint32_t
                                std::span<const Bytes> records, std::span<const Bytes> commands,
                                PhaseDurations* phases) {
   PhaseTimer timer{phases ? phases->encoding : sessions_.phases.encoding};
+  mark_reliable(tick);
   return codec_.encode_server(
       wire::snapshot_frame(state_->epoch, tick, state_->request_ack, deleted, records, commands));
 }
@@ -306,7 +307,8 @@ void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t ti
   }
   std::vector<wire::ReliableCommand> commands;
   if (!append_profile_commands(commands, tick)) return;
-  frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
+  queue_reliable(commands);
+  flush_reliable(frames);
 }
 
 Result Session::resume_world() {
@@ -314,10 +316,14 @@ Result Session::resume_world() {
   // Taking over an existing pool must establish the same replay/rebuild barrier
   // as reconnecting after the last socket closed, before emitting new ticks.
   state_->publisher_connection = connection_;
+  std::vector<Bytes> reliable;
+  // Replay every unconfirmed effect, with its original reliable sequence,
+  // before newer commands or ticks can advance the native consumer.
+  flush_reliable(reliable);
   // A closed socket may have queued a projection the client never read.
   // Empty ticks alone cannot repair a missed delta/delete/generation, so
   // an unconfirmed projection is replayed or rebuilt below. Reliable
-  // identity/profile commands remain one-time effects.
+  // effects keep their original sequence so the native consumer skips repeats.
   const auto next_tick = [this] {
     if (state_->world_tick == std::numeric_limits<std::uint32_t>::max()) {
       throw std::runtime_error("World tick exhausted");
@@ -400,30 +406,21 @@ Result Session::resume_world() {
       replay.push_back(wire::snapshot_frame(state_->epoch, state_->world_tick, state_->request_ack,
                                             rebuild_deleted, rebuilt, rebuild_commands));
     }
-    if (!state_->profile_deliveries.empty()) {
-      const std::array<wire::ReliableCommand, 1> profile{{
-          {++state_->reliable_sequence,
-           wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds()))},
-      }};
-      replay.insert(replay.begin(), wire::reliable_frame(state_->epoch, profile));
-      state_->profile_deliveries.clear();
-      state_->track_profile(state_->world_tick);
-    }
-    // The stateful codec must see exactly the order delivered on this
-    // physical socket, including the profile prepended above.
+    // Reliable replay was encoded first on this physical socket.
     for (auto& logical_frame : replay) {
       logical_frame = codec_.encode_server(logical_frame);
     }
+    mark_reliable(state_->world_tick);
+    replay.insert(replay.begin(), std::make_move_iterator(reliable.begin()),
+                  std::make_move_iterator(reliable.end()));
     sent_ += replay.size();
     return {std::move(replay), false, {}};
   }
   // The consumer confirmed everything sent so far; it only needs the
   // next ordered tick to continue its retained world.
-  ++sent_;
-  return {{codec_.encode_server(
-              wire::snapshot_frame(state_->epoch, next_tick(), state_->request_ack, {}, {}))},
-          false,
-          {}};
+  reliable.push_back(encode_snapshot(next_tick(), {}, {}));
+  sent_ += reliable.size();
+  return {std::move(reliable), false, {}};
 }
 
 bool Session::publishes() const {
@@ -661,7 +658,17 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
     }
     try {
       bool needs_world{};
+      std::vector<Bytes> reliable;
+      auto& session = *item.session;
+      if (session.state_ && current(session.state_) &&
+          session.state_->publisher_connection == session.connection_) {
+        session.flush_reliable(reliable);
+        session.sent_ += reliable.size();
+      }
       item.result = item.session->tick_projection(profiles, needs_world);
+      item.result.frames.insert(item.result.frames.begin(),
+                                std::make_move_iterator(reliable.begin()),
+                                std::make_move_iterator(reliable.end()));
       if (needs_world) {
         groups[item.session->active_world()].push_back(&item);
       }

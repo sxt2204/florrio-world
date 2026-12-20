@@ -33,6 +33,7 @@ const sql = (query, parameters = []) =>
 const host = await startWorldHost({
   nativeBinary: path.resolve('build/world/native/world_host_dev'),
   database,
+  transport: {},
 });
 const browser = await launchBrowser();
 try {
@@ -219,15 +220,34 @@ try {
       rarity,
     ])[0]?.[0] ?? 0;
   const batches = [];
+  let lostCraftRecovered = false;
   const craftAir = async (rarity, selected, action) => {
     const source = airCount(rarity);
     const target = airCount(rarity + 1);
+    const loseResult = batches.length === 0;
+    if (loseResult) host.transport.set({ serverToClient: { latencyMs: 5000 } });
     await action();
     const remaining = await until(
       () => airCount(rarity),
       value => value < source,
       `Air batch rarity ${rarity}, selected ${selected}`,
     );
+    if (loseResult) {
+      // The native request committed, but its completion is still queued in
+      // the delayed TCP stream. Discard that stream before it reaches Wasm.
+      const pending = await page.evaluate(() => ({
+        waiting: Module.HEAPU8[5634672], received: Module.HEAPU8[5634668],
+      }));
+      assert.deepEqual(pending, { waiting: 1, received: 0 });
+      const version = sql('SELECT version FROM profiles WHERE account=?', [token])[0][0];
+      host.transport.reset('lost-craft-result');
+      host.transport.set({ serverToClient: { latencyMs: 0 } });
+      await until(() => page.evaluate(() => Module.HEAPU8[5634672]), value => value === 0,
+        'original craft control finishes after its result is lost and the socket resumes');
+      assert.equal(airCount(rarity), remaining, 'Recovery must not spend materials twice');
+      assert.equal(sql('SELECT version FROM profiles WHERE account=?', [token])[0][0], version);
+      lostCraftRecovered = true;
+    }
     const consumed = source - remaining;
     const produced = airCount(rarity + 1) - target;
     assert.ok(consumed <= selected && selected - consumed < 5);
@@ -295,6 +315,7 @@ try {
         tutorial: 'complete',
         craft: result,
         batches,
+        lostCraftRecovered,
         equipment: saved,
         errors: observed.errors,
       },
@@ -302,7 +323,7 @@ try {
       2,
     ) + '\n',
   );
-  console.log('Original browser: equipment, partial/all craft, Alt shortcuts and refresh passed');
+  console.log('Original browser: equipment, lost craft recovery, subsequent crafts and refresh passed');
   await observed.context.close();
 } catch (error) {
   const page = browser.contexts().flatMap((context) => context.pages())[0];

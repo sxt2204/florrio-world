@@ -145,6 +145,14 @@ for (const [name, id, expectedPath, rarity, payout] of [
   ['loss', 2, 31, 0, 0], ['rejected', 3, null, 0, 0],
 ]) {
   const command = Buffer.from(fixtures[name], 'hex');
+  // f5145 dispatches already-observed reliable sequences with skip-effects=1.
+  // Retained replies must use that native path without completing a roll twice.
+  const entryBefore = pending(id);
+  const before = Buffer.from(new Uint8Array(e.Nf.buffer, entryBefore, 88));
+  reader(command);
+  e.probe_dispatch(owner, scratch, 1);
+  assert.equal(get(scratch + 8), command.length);
+  assert.deepEqual(Buffer.from(new Uint8Array(e.Nf.buffer, pending(id), 88)), before);
   reader(command);
   e.probe_dispatch(owner, scratch, 0);
   assert.equal(get(scratch + 8), command.length);
@@ -155,6 +163,11 @@ for (const [name, id, expectedPath, rarity, payout] of [
   if (expectedPath !== null) assert.equal(view().getUint16(entry + 12, true), expectedPath);
   const payouts = Array.from({ length: 10 }, (_, i) => get(entry + 16 + i * 4));
   assert.deepEqual(payouts, Array.from({ length: 10 }, (_, i) => i === rarity ? payout : 0));
+  const completed = Buffer.from(new Uint8Array(e.Nf.buffer, entry, 88));
+  reader(command);
+  e.probe_dispatch(owner, scratch, 1);
+  assert.equal(get(scratch + 8), command.length);
+  assert.deepEqual(Buffer.from(new Uint8Array(e.Nf.buffer, pending(id), 88)), completed);
   profile(name === 'rejected' ? 'loss' : name);
   const available = [e.probe_available(75), e.probe_available(75 | (7 << 8))];
   assert.deepEqual(available, [name === 'rejected' ? 998 : 997, 999]);
