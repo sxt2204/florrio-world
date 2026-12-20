@@ -75,12 +75,15 @@ WorldSnapshot::WorldSnapshot(const WorldInstance& world, std::uint64_t event_flo
       if (slots_[slot]) capture(*world.store_.find_slot(slot));
     }
   } else world.store_.for_each(capture);
-  for (const auto& [account, record] : world.players_.records()) {
-    Player value;
+  const auto capture_player = [&](const sim::PlayerRecord& record) {
+    const auto account = record.account;
+    auto& value = players_.try_emplace(account).first->second;
     value.record = record;
     value.stats = world.player_stats(record.life);
     value.effects = world.talent_stats(account);
-    value.talents = world.player_talents(account);
+    if (const auto found = world.talents_.find(account); found != world.talents_.end()) {
+      value.talents = found->second.nodes;
+    }
     if (const auto* equipped = world.loadout(account)) value.loadout = *equipped;
     value.slots = world.petal_slot_status(record.life);
     value.npc = world.nearby_npc(account);
@@ -90,8 +93,12 @@ WorldSnapshot::WorldSnapshot(const WorldInstance& world, std::uint64_t event_flo
       value.death->killer_mob = death->killer_mob;
     }
     value.pyramid_map = world.pyramid_has_map(account);
-    players_.emplace(account, std::move(value));
     if (record.life.valid()) lives_.emplace(record.life, account);
+  };
+  if (selected_) {
+    world.players_.for_each_present(capture_player);
+  } else {
+    for (const auto& [account, record] : world.players_.records()) capture_player(record);
   }
   events_.insert(events_.end(), world.events_after(event_floor), world.events().end());
   // Only legacy fixture loadouts use this fallback.
@@ -192,7 +199,7 @@ std::vector<core::EntityId> WorldSnapshot::observer_interest(core::AccountId acc
 }
 
 std::size_t WorldSnapshot::owned_bytes() const {
-  // Accounted storage, excluding allocator headers and the shared map resource.
+  // Excludes allocator headers and shared immutable map and talent resources.
   std::size_t bytes = sizeof(*this) + entities_.capacity() * sizeof(Entity) +
                       views_.capacity() * sizeof(WorldEntityView) +
                       slots_.capacity() * sizeof(std::uint32_t) +
@@ -203,10 +210,6 @@ std::size_t WorldSnapshot::owned_bytes() const {
   for (const auto& view : views_) bytes += view.name.capacity();
   bytes += hel_scoreboard_.leaders.capacity() * sizeof(HelScoreEntry);
   for (const auto& leader : hel_scoreboard_.leaders) bytes += leader.name.capacity();
-  for (const auto& [account, value] : players_) {
-    (void)account;
-    bytes += value.talents.size() * (sizeof(std::uint32_t) + 4 * sizeof(void*));
-  }
   for (const auto& event : events_) bytes += event.type.capacity() + event.cause.capacity();
   for (const auto& [account, interest] : interests_) {
     (void)account;
@@ -234,7 +237,7 @@ const TalentSet& WorldRead::player_talents(core::AccountId account) const {
   if (!frozen_) return live_->player_talents(account);
   static const TalentSet empty;
   const auto* value = frozen_->player(account);
-  return value ? value->talents : empty;
+  return value && value->talents ? *value->talents : empty;
 }
 TalentEffects WorldRead::talent_stats(core::AccountId account) const {
   if (!frozen_) return live_->talent_stats(account);

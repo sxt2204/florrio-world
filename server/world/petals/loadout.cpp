@@ -65,7 +65,7 @@ void WorldInstance::resize_loadout(core::AccountId account, std::size_t before,
 const TalentSet& WorldInstance::player_talents(core::AccountId account) const {
   static const TalentSet empty;
   const auto found = talents_.find(account);
-  return found == talents_.end() ? empty : found->second.nodes;
+  return found == talents_.end() ? empty : *found->second.nodes;
 }
 
 std::uint32_t WorldInstance::player_level(core::AccountId account) const {
@@ -404,7 +404,7 @@ void WorldInstance::apply_pending_talents() {
       continue;
     }
     const auto previous_slots = talent_stats(account).slots;
-    talents_[account] = {talents, talent_effects(talents)};
+    talents_.insert_or_assign(account, ActiveTalents(talents));
     if (locked_bandage_slot(account)) {
       resize_loadout(account, previous_slots, talent_stats(account).slots);
     }

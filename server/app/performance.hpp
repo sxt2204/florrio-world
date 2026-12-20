@@ -57,8 +57,16 @@ struct PhaseSummary {
   std::size_t snapshot_worlds{}, snapshot_entities{}, snapshot_bytes{}, boundary_queue_peak{};
 };
 
+struct PipelineCycle {
+  using Clock = TimingWindow::Clock;
+  Clock::time_point started, simulated, collected, routed, drained, finished;
+  Clock::duration callback_wait;
+  std::size_t deferred_frames;
+};
+
 struct LoopTimingSummary {
   TimingSummary cycle, tick_interval, schedule_delay;
+  std::optional<PipelineCycle> slowest_pipeline_cycle;
 };
 
 // Cycle work and real timer dispatch are separate: manual development steps
@@ -69,11 +77,13 @@ class LoopTimings {
   void record_dispatch(Clock::time_point started, Clock::time_point deadline);
   void reset_dispatch() { previous_start_.reset(); }
   void record_cycle(Clock::time_point started, Clock::time_point finished);
+  void record_pipeline_cycle(const PipelineCycle& cycle);
   [[nodiscard]] LoopTimingSummary summarize(std::chrono::nanoseconds interval,
                                            Clock::time_point now = Clock::now()) const;
 
  private:
   TimingWindow cycles_, intervals_, delays_;
+  std::deque<PipelineCycle> pipeline_cycles_;
   std::optional<Clock::time_point> previous_start_;
 };
 

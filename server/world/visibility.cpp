@@ -146,17 +146,17 @@ HelScoreboard WorldInstance::hel_scoreboard() const {
     return a.score != b.score ? a.score > b.score : a.account < b.account;
   };
   result.leaders.reserve(10);
-  for (const auto& [account, player] : players_.records()) {
+  players_.for_each_present([&](const auto& player) {
     const auto* body = store_.find(player.body);
     const auto* flower = profile(player.body);
-    if (player.phase != sim::PlayerPhase::alive || !body || !body->alive || !flower) continue;
+    if (player.phase != sim::PlayerPhase::alive || !body || !body->alive || !flower) return;
     ++result.alive;
-    HelScoreEntry entry{account, player.body, flower->name, flower->hel_score};
+    HelScoreEntry entry{player.account, player.body, flower->name, flower->hel_score};
     const auto place = std::lower_bound(result.leaders.begin(), result.leaders.end(), entry, higher);
-    if (place == result.leaders.end() && result.leaders.size() == 9) continue;
+    if (place == result.leaders.end() && result.leaders.size() == 9) return;
     result.leaders.insert(place, std::move(entry));
     if (result.leaders.size() > 9) result.leaders.pop_back();
-  }
+  });
   return result;
 }
 

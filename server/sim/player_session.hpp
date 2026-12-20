@@ -102,6 +102,13 @@ class PlayerRegistry {
   [[nodiscard]] const PlayerRecord* find_connection(core::ConnectionId connection) const;
   [[nodiscard]] const PlayerRecord* find_life(core::LifeId life) const;
   [[nodiscard]] const std::map<core::AccountId, PlayerRecord>& records() const { return records_; }
+  // Includes dead and disconnected players until their life is released.
+  template <typename Visitor>
+  void for_each_present(Visitor&& visit) const {
+    for (const auto& [life, account] : life_accounts_) {
+      visit(records_.at(account));
+    }
+  }
   [[nodiscard]] std::size_t live_count() const;
 
  private:

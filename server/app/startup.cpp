@@ -68,6 +68,21 @@ std::string cpu_record(const CpuUsage& cpu) {
   return out.str();
 }
 
+std::string cycle_record(const std::optional<PipelineCycle>& cycle) {
+  if (!cycle) return "null";
+  const auto ms = [](PipelineCycle::Clock::duration elapsed) {
+    return number(std::chrono::duration<double, std::milli>(elapsed).count());
+  };
+  return "{\"cycleMs\":" + ms(cycle->finished - cycle->started) +
+         ",\"simulationMs\":" + ms(cycle->simulated - cycle->started) +
+         ",\"callbackWaitWithinSimulationMs\":" + ms(cycle->callback_wait) +
+         ",\"handoffMs\":" + ms(cycle->collected - cycle->simulated) +
+         ",\"routingMs\":" + ms(cycle->routed - cycle->collected) +
+         ",\"boundaryMs\":" + ms(cycle->drained - cycle->routed) +
+         ",\"publishMs\":" + ms(cycle->finished - cycle->drained) +
+         ",\"deferredFrames\":" + std::to_string(cycle->deferred_frames) + "}";
+}
+
 std::string timing_record(const TimingSummary& summary) {
   return "{\"budgetMs\":" + number(summary.budget_ms) +
          ",\"samples\":" + std::to_string(summary.samples) +
@@ -259,6 +274,7 @@ std::string performance_record(const HealthMetrics& metrics, const TimingSummary
          ",\"publish\":" + timing_record(publish) + ",\"cycle\":" + timing_record(loop.cycle) +
          ",\"tickInterval\":" + timing_record(loop.tick_interval) +
          ",\"scheduleDelay\":" + timing_record(loop.schedule_delay) +
+         ",\"slowestPipelineCycle\":" + cycle_record(loop.slowest_pipeline_cycle) +
          ",\"databaseCallbacks\":" + timing_record(phases.database) +
          ",\"publishProfileRead\":" + timing_record(phases.profile_read) +
          ",\"worldProjection\":" + timing_record(phases.world_projection) +

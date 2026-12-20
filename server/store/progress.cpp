@@ -190,9 +190,10 @@ void Guests::record_mob_defeats(std::span<const DefeatReward> rewards) {
 
 bool Guests::profile_changes(const std::string& token, std::uint64_t from,
                              std::uint64_t through, std::vector<ProfileChange>& out) const {
-  std::lock_guard lock(operations_->mutex);
-  const auto& history = operations_->profile_history.try_emplace(token).first->second;
   out.clear();
+  std::unique_lock lock(operations_->mutex, std::try_to_lock);
+  if (!lock) return false;  // The caller can reload the committed WAL snapshot.
+  const auto& history = operations_->profile_history.try_emplace(token).first->second;
   if (from > through || through - from > history.size()) return false;
   while (from < through) {
     ++from;
@@ -233,6 +234,21 @@ std::vector<PickupOutbox> Guests::pending_pickups(const std::string& token, std:
   while (it != notices.end() && it->first.first == token && result.size() < limit) {
     result.push_back(it->second);
     ++it;
+  }
+  return result;
+}
+
+std::optional<std::vector<PickupOutbox>> Guests::try_pickup_range(
+    const std::string& token, std::uint64_t after, std::uint64_t through) const {
+  // Copy one consistent interval. A busy commit must not look like an empty
+  // page, or publication could advance the profile past an unseen notice.
+  std::unique_lock lock(operations_->mutex, std::try_to_lock);
+  if (!lock) return std::nullopt;
+  std::vector<PickupOutbox> result;
+  const auto& notices = operations_->notices;
+  auto it = notices.upper_bound({token, after});
+  while (it != notices.end() && it->first.first == token && it->first.second <= through) {
+    result.push_back(it++->second);
   }
   return result;
 }

@@ -58,6 +58,8 @@ export async function startWorldHost({
   const sockets = new Set();
   const upstreamSockets = new Set();
   const server = http.createServer(async (request, response) => {
+    request.on('error', () => response.destroy());
+    response.on('error', () => response.destroy());
     let route;
     try {
       route = new URL(request.url, 'http://localhost').pathname;
@@ -134,13 +136,19 @@ export async function startWorldHost({
           headers: request.headers,
         },
         (incoming) => {
+          incoming.on('error', () => response.destroy());
+          if (response.destroyed) {
+            incoming.destroy();
+            return;
+          }
           response.writeHead(incoming.statusCode, incoming.headers);
           incoming.pipe(response);
         },
       );
       upstream.on('error', () => {
-        if (!response.headersSent) response.writeHead(503);
-        response.end();
+        if (response.destroyed || response.writableEnded) return;
+        if (response.headersSent) response.destroy();
+        else response.writeHead(503).end();
       });
       upstream.setTimeout(45000, () => upstream.destroy(new Error('Local backend timeout')));
       request.on('aborted', () => upstream.destroy());
@@ -198,6 +206,9 @@ export async function startWorldHost({
     }
   });
   server.on('connection', (socket) => {
+    // HTTP removes its own error handler on upgrade. Keep ours for the
+    // entire socket lifetime, including rejected and half-closed handshakes.
+    socket.on('error', () => socket.destroy());
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
   });
@@ -228,6 +239,10 @@ export async function startWorldHost({
     }
     socket.pause();
     const upstream = net.connect(backendPort, '127.0.0.1', () => {
+      if (socket.destroyed) {
+        upstream.destroy();
+        return;
+      }
       let handshake = `${request.method} ${request.url} HTTP/${request.httpVersion}\r\n`;
       for (let i = 0; i < request.rawHeaders.length; i += 2) {
         const name = request.rawHeaders[i];
@@ -252,8 +267,7 @@ export async function startWorldHost({
       upstreamSockets.delete(upstream);
       socket.destroy();
     });
-    upstream.on('error', () => socket.destroy());
-    socket.on('error', () => upstream.destroy());
+    upstream.on('error', () => upstream.destroy());
     socket.on('close', () => upstream.destroy());
   });
   await new Promise((resolve, reject) => {
@@ -325,6 +339,12 @@ export async function startWorldHost({
         const log = (chunk) => {
           nativeLog = (nativeLog + chunk).slice(-1024 * 1024);
         };
+        for (const stream of [child.stdout, child.stderr]) {
+          stream.on('error', (error) => {
+            log(`Native host pipe error ${error.code}\n`);
+            if (!started) fail(error);
+          });
+        }
         child.stdout.on('data', (chunk) => {
           log(chunk);
           pending += chunk;

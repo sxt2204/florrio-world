@@ -181,6 +181,36 @@ void snapshot_owns_values_and_interest_closure() {
         "snapshot cursor included later events");
 }
 
+void selected_snapshot_keeps_current_lives_and_talent_versions() {
+  world::WorldInstance instance(core::WorldInstanceId(1), map("garden"), 4, catalog());
+  const core::AccountId offline(1), dead(2), departed(3);
+  instance.enqueue_join(offline, core::ConnectionId(1));
+  instance.enqueue_join(dead, core::ConnectionId(2));
+  instance.enqueue_join(departed, core::ConnectionId(3));
+  instance.enqueue_talents(offline, {7});
+  instance.step(.05);
+  const auto first = *instance.players().find_account(offline);
+  const auto second = *instance.players().find_account(dead);
+  instance.enqueue_leave(first.controller, sim::LeaveKind::disconnected);
+  instance.enqueue_kill(second.life);
+  instance.enqueue_leave(core::ConnectionId(3), sim::LeaveKind::transfer);
+  instance.step(.05);
+  world::WorldSnapshot snapshot(instance, instance.event_cursor(),
+      world::SnapshotSelection{{first.body, second.body}, {}});
+  const world::WorldRead frozen(&instance, &snapshot);
+  check(instance.players().find_account(departed) && !snapshot.find_account(departed),
+        "selected snapshot retained a departed player");
+  check(snapshot.find_account(offline) && !snapshot.find_account(offline)->controller.valid() &&
+            snapshot.find_life(second.life) &&
+            snapshot.find_life(second.life)->phase == sim::PlayerPhase::dead,
+        "selected snapshot lost a disconnected or dead player");
+  instance.enqueue_join(offline, core::ConnectionId(4));
+  instance.enqueue_talents(offline, {});
+  instance.step(.05);
+  check(frozen.player_talents(offline).contains(7) && instance.player_talents(offline).empty(),
+        "a later talent change mutated the frozen flower");
+}
+
 void selected_snapshot_preserves_baseline_and_deltas() {
   world::WorldInstance instance(core::WorldInstanceId(1), map("garden"), 4, catalog());
   const core::AccountId account(1), teammate(2);
@@ -439,6 +469,7 @@ int main() {
   try {
     incremental_profiles_match_reloads();
     snapshot_owns_values_and_interest_closure();
+    selected_snapshot_keeps_current_lives_and_talent_versions();
     selected_snapshot_preserves_baseline_and_deltas();
     publication_keeps_its_camera_and_event_cursor();
     saturated_pool_does_not_block_publication();

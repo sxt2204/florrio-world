@@ -29,6 +29,7 @@
 
 namespace florr::wire {
 struct ClientRequest;
+struct ReliableCommand;
 }
 
 namespace florr::app {
@@ -43,6 +44,7 @@ struct Result {
   std::vector<Bytes> frames;
   bool close{};
   std::string reason;
+  bool retry{};
 };
 struct Publication {
   Session* session;
@@ -465,6 +467,7 @@ class Session {
   Result tick_projection(const store::PublishProfiles& profiles, bool& needs_world);
   void finish_tick(Result& result, const store::PublishProfiles& profiles);
   Result resume_world();
+  bool append_profile_commands(std::vector<wire::ReliableCommand>& commands, std::uint32_t tick);
   void append_profile_update(std::vector<Bytes>& frames, std::uint32_t tick);
   void refresh_equipment();
   std::string select_start_map(std::uint32_t selector);

@@ -135,13 +135,26 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
   if (closed_) {
     return {{}, true, {}};
   }
-  ++received_;
   try {
     if (bytes.size() > 65536) {
       throw std::runtime_error("Oversized protocol frame");
     }
+    // Decode tentatively. A busy frame keeps its wire position, even if
+    // outgoing snapshots advance the other half of the codec before retry.
+    const auto previous = codec_;
     const auto frame = codec_.decode_client(bytes);
+    ++received_;
+    const auto retry = [&]() -> Result {
+      codec_ = previous;
+      --received_;
+      return {.retry = true};
+    };
     if (!identified_) {
+      std::unique_lock<std::mutex> admission;
+      if (frame[0] != transport::resume_hello) {
+        admission = sessions_.guests_.try_write_access();
+        if (!admission) return retry();
+      }
       return identify(frame);
     }
     state_->last_seen = std::chrono::steady_clock::now();
@@ -154,8 +167,11 @@ Result Session::receive(std::span<const std::uint8_t> bytes) {
       return {};
     }
     switch (frame[0]) {
-      case transport::client_reliable:
-        return receive_reliable(frame);
+      case transport::client_reliable: {
+        auto result = receive_reliable(frame);
+        if (result.retry) return retry();
+        return result;
+      }
       case transport::client_world_receipt:
       case transport::client_reliable_receipt:
         return receive_receipt(frame);

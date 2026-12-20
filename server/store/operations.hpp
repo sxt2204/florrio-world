@@ -25,6 +25,9 @@ struct OperationCache {
   using Notices = std::map<std::pair<std::string, std::uint64_t>, PickupOutbox>;
   using EconomyLog = std::map<std::pair<std::string, std::string>, Economy>;
 
+  // Background writers can wait here. A game frame must acquire admission
+  // before changing any session state, even if it spans several transactions.
+  std::mutex writer;
   std::mutex mutex;
   Pickups pickups;
   Notices notices;

@@ -106,6 +106,19 @@ Result Session::receive_reliable(const Bytes& frame) {
     return {};
   }
   const auto batch = wire::parse_client_requests(frame);
+  // Reserve the entire batch before changing its cumulative ACK or applying
+  // any prefix. Movement and telemetry stay independent of the WAL writer.
+  std::unique_lock<std::mutex> admission;
+  if (std::ranges::any_of(batch.records, [&](const auto& request) {
+        return request.sequence > state_->request_ack &&
+               request.command != client_command::input &&
+               request.command != client_command::renderer_state &&
+               request.command != client_command::renderer_scale &&
+               request.command != client_command::ready;
+      })) {
+    admission = sessions_.guests_.try_write_access();
+    if (!admission) return {.retry = true};
+  }
   Feedback feedback(*state_);
   for (const auto& request : batch.records) {
     if (!request.sequence) {
@@ -137,10 +150,7 @@ Result Session::receive_reliable(const Bytes& frame) {
     feedback.send(wire::player_settings_command(stored_settings(sessions_.guests_, *state_)));
   }
   if (feedback.profile_changed) {
-    feedback.send(wire::profile_command(stored_profile(
-        sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds(), &state_->profile_version)));
-    state_->sent_profile_version = state_->profile_version;
-    state_->track_profile(state_->world_tick + 1);
+    append_profile_commands(feedback.commands, state_->world_tick + 1);
   }
   if (!feedback.commands.empty()) {
     ++sent_;

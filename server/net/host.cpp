@@ -54,8 +54,9 @@ struct Connection : std::enable_shared_from_this<Connection> {
   Connection(tcp::socket socket, Host& host, std::uint64_t id);
   void start();
   void respond(unsigned status, std::string body);
-  void dispatch_request();
+  void dispatch_request(std::chrono::steady_clock::time_point retry_until);
   void read();
+  void receive_frame(florr::app::Bytes bytes, bool paused);
   void schedule();
   void deliver(florr::app::Result result);
   void write();
@@ -92,10 +93,18 @@ struct Host {
   std::uint64_t simulation_generation{};
   asio::steady_timer::time_point simulation_deadline;
   std::deque<std::function<void()>> boundary_actions;
+  struct PendingFrame {
+    std::shared_ptr<Connection> connection;
+    florr::app::Bytes bytes;
+    bool paused;
+  };
+  std::deque<PendingFrame> pending_frames;
+  std::set<std::uint64_t> blocked_groups, blocked_handshakes;
   std::int64_t publish_elapsed{};
   std::uint64_t queue_overflows{}, projection_failures{};
   std::size_t maximum_queued_bytes{}, maximum_queued_frames{};
   std::size_t account_requests{};
+  std::unique_ptr<florr::store::Guests> account_store;
   asio::thread_pool account_workers{2};
   std::unique_ptr<florr::store::Guests> reward_writer;
   asio::thread_pool reward_worker{1};
@@ -134,10 +143,15 @@ struct Host {
       throw std::runtime_error("The world map index is missing");
     }
     router.load_maps(world_index);
+    account_store = guests.open_account_store();
+    guests.enable_nonblocking_writes();
     reward_writer = guests.open_reward_writer();
     if (reward_writer) {
       sessions.set_reward_executor([this](florr::app::Sessions::RewardTask task) {
-        asio::post(reward_worker, [this, task = std::move(task)] { task(*reward_writer); });
+        asio::post(reward_worker, [this, task = std::move(task)] {
+          auto admission = reward_writer->background_write_access();
+          task(*reward_writer);
+        });
       });
     }
     router.set_initializer([this, combat_rules](florr::world::WorldInstance& instance) {
@@ -177,7 +191,17 @@ struct Host {
     });
     boundary_queue_peak = std::max(boundary_queue_peak, boundary_actions.size());
   }
+  void retry_frames() {
+    if (pending_frames.empty()) return;
+    blocked_groups.clear();
+    blocked_handshakes.clear();
+    auto retry = std::exchange(pending_frames, {});
+    for (auto& frame : retry) {
+      frame.connection->receive_frame(std::move(frame.bytes), frame.paused);
+    }
+  }
   void drain_boundary() {
+    retry_frames();
     while (!boundary_actions.empty()) {
       auto action = std::move(boundary_actions.front());
       boundary_actions.pop_front();
@@ -233,9 +257,11 @@ struct Host {
           launch_simulation(deadline);
           return;
         }
+        retry_frames();
         loop_timings.record_dispatch(std::chrono::steady_clock::now(), deadline);
         advance_world(1);
       } else {
+        retry_frames();
         loop_timings.reset_dispatch();
       }
       const auto interval = std::chrono::nanoseconds(intervals.simulation_step);
@@ -307,6 +333,7 @@ struct Host {
     // completed simulation. In particular, no old receipt is reinterpreted by
     // a newly committed destination baseline while projection is in flight.
     drain_boundary();
+    const auto drained = std::chrono::steady_clock::now();
     publish_elapsed += intervals.simulation_step;
     const auto next_deadline = [this, completed_deadline] {
       return florr::core::next_step_deadline(completed_deadline, std::chrono::steady_clock::now(),
@@ -322,7 +349,9 @@ struct Host {
         }
       }});
     }
-    loop_timings.record_cycle(timing.started, std::chrono::steady_clock::now());
+    loop_timings.record_pipeline_cycle({timing.started, timing.finished, timing.collected, tick_end,
+                                        drained, std::chrono::steady_clock::now(),
+                                        timing.callback_wait, pending_frames.size()});
     sessions.phases = {};
     if (!launched) {
       if (manual_clock) schedule_world(std::max(next_deadline(), std::chrono::steady_clock::now()));
@@ -629,11 +658,13 @@ void Connection::start() {
           return;
         }
         self->host.at_boundary([self] {
-          if (!self->stopped) self->dispatch_request();
+          if (!self->stopped) {
+            self->dispatch_request(std::chrono::steady_clock::now() + std::chrono::milliseconds(250));
+          }
         });
       });
 }
-void Connection::dispatch_request() {
+void Connection::dispatch_request(std::chrono::steady_clock::time_point retry_until) {
   const auto self = shared_from_this();
   auto& request = self->request;
   const std::string_view method = request.method_string();
@@ -665,7 +696,32 @@ void Connection::dispatch_request() {
     }
     return;
   }
-  if (florr::net::is_bug_route(target)) {
+  const bool bug_route = florr::net::is_bug_route(target);
+  const bool admin_route = florr::net::is_admin_route(target);
+  std::unique_lock<std::mutex> admission;
+  if ((bug_route || admin_route) && method != "GET" && method != "HEAD") {
+    // Preserve the previous writer timeout without sleeping on the I/O loop.
+    try {
+      admission = host.guests.try_write_access();
+    } catch (const std::exception&) {
+      respond(503, "{\"error\":\"database-unavailable\"}");
+      return;
+    }
+    if (!admission) {
+      if (std::chrono::steady_clock::now() >= retry_until) {
+        respond(503, "{\"error\":\"database-busy\"}");
+        return;
+      }
+      timer.expires_after(std::chrono::milliseconds(10));
+      timer.async_wait([self, retry_until](beast::error_code error) {
+        if (!error) self->host.at_boundary([self, retry_until] {
+          if (!self->stopped) self->dispatch_request(retry_until);
+        });
+      });
+      return;
+    }
+  }
+  if (bug_route) {
     try {
       auto result =
           florr::net::handle_bug_request(method, target, authorization, type, request.body(),
@@ -676,7 +732,7 @@ void Connection::dispatch_request() {
     }
     return;
   }
-  if (florr::net::is_admin_route(target)) {
+  if (admin_route) {
     try {
       auto result = florr::net::handle_admin_request(
           method, target, authorization, type, request.body(), self->host.guests,
@@ -727,8 +783,9 @@ void Connection::dispatch_request() {
     asio::post(self->host.account_workers, [self, method, target, type]() {
       florr::net::AccountResponse result;
       try {
-        result = florr::net::handle_account_request(method, target, type,
-                                                    self->request.body(), self->host.guests);
+        auto& host = self->host;
+        result = florr::net::handle_account_request(method, target, type, self->request.body(),
+                                                    host.account_store ? *host.account_store : host.guests);
       } catch (const std::exception&) {
         result = {503, "{\"error\":\"account-unavailable\"}"};
       }
@@ -802,17 +859,33 @@ void Connection::read() {
       ++self->deferred_frames;
       self->deferred_bytes += length;
       const bool paused = self->deferred_frames >= 8 || self->deferred_bytes >= 64 * 1024;
-      self->host.at_boundary([self, paused, bytes = std::move(bytes)] {
-        --self->deferred_frames;
-        self->deferred_bytes -= bytes.size();
-        if (self->stopped || self->closing) return;
-        self->deliver(self->app.receive(bytes));
-        if (paused && !self->stopped && !self->closing) self->read();
+      self->host.at_boundary([self, paused, bytes = std::move(bytes)]() mutable {
+        self->receive_frame(std::move(bytes), paused);
       });
       if (paused) return;
     }
     if (!self->stopped && !self->closing) self->read();
   });
+}
+void Connection::receive_frame(florr::app::Bytes bytes, bool paused) {
+  if (stopped || closing) return;
+  // Pooled sockets share one request sequence. Keep the blocked group's
+  // frames in arrival order and charged to the original socket's read cap.
+  const auto group = app.group();
+  auto& blocked = group ? host.blocked_groups : host.blocked_handshakes;
+  const auto key = group ? group : id;
+  if (!blocked.contains(key)) {
+    auto result = app.receive(bytes);
+    if (!result.retry) {
+      --deferred_frames;
+      deferred_bytes -= bytes.size();
+      deliver(std::move(result));
+      if (paused && !stopped && !closing) read();
+      return;
+    }
+    blocked.insert(key);
+  }
+  host.pending_frames.push_back({shared_from_this(), std::move(bytes), paused});
 }
 void Connection::schedule() {
   // G2/G3 run one authoritative world timer in the host. Per-connection timers

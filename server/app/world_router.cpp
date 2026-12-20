@@ -298,6 +298,7 @@ class WorldRouter::AsyncStep {
     }
     if (!ready_) return false;
     timing = timing_;
+    timing.collected = TimingWindow::Clock::now();
     error = error_;
     ready_ = false;
     return true;

@@ -320,6 +320,12 @@ class Guests {
   // A second writer must not hold the simulation reader's mutex during WAL sync.
   // Returns null for a private memory database. The owner must outlive the writer.
   std::unique_ptr<Guests> open_reward_writer();
+  std::unique_ptr<Guests> open_account_store();
+  // Enable once on the host connection after migration. Hold the returned
+  // lock for the full request, including post-commit cache publication.
+  void enable_nonblocking_writes();
+  [[nodiscard]] std::unique_lock<std::mutex> try_write_access();
+  [[nodiscard]] std::unique_lock<std::mutex> background_write_access();
   Guest identify(const std::string& token);
   [[nodiscard]] std::uint32_t stars(const std::string& token) const;
   // The date is computed with a fixed UTC+8 offset, independently of host TZ.
@@ -470,6 +476,8 @@ class Guests {
   [[nodiscard]] std::vector<PickupOutbox> pending_pickups(const std::string& token,
                                                           std::size_t limit = 128,
                                                           std::uint64_t after_version = 0) const;
+  [[nodiscard]] std::optional<std::vector<PickupOutbox>> try_pickup_range(
+      const std::string& token, std::uint64_t after, std::uint64_t through) const;
   // A busy cache or a full page leaves work for a subsequent receipt.
   bool acknowledge_pickups_through(const std::string& token, std::uint64_t version);
   void acknowledge_pickup(const std::string& token, const std::string& drop_key);
@@ -505,6 +513,7 @@ class Guests {
   std::unique_ptr<WalCheckpointer> checkpointer_;
   std::unique_ptr<Guests> simulation_;
   sqlite3* db_{};
+  bool nonblocking_writes_{};
   mutable std::mutex mutex_;
   mutable std::uint64_t bonus_revision_{};
   mutable double bonus_read_time_{-1};

@@ -719,8 +719,11 @@ class WorldInstance {
   std::map<core::LifeId, DisabledSlot> psionic_slots_;
   std::map<core::AccountId, Loadout> loadouts_, pending_loadouts_;
   struct ActiveTalents {
-    TalentSet nodes;
+    // A publication can retain this version while the next tick replaces it.
+    std::shared_ptr<const TalentSet> nodes;
     TalentEffects effects;
+    explicit ActiveTalents(const TalentSet& value)
+        : nodes(std::make_shared<const TalentSet>(value)), effects(talent_effects(value)) {}
   };
   std::map<core::AccountId, ActiveTalents> talents_;
   std::map<core::AccountId, TalentSet> pending_talents_;

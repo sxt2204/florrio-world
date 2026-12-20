@@ -667,12 +667,14 @@ struct Client {
             plaintext[i] ^= wire::reliable_payload_key[i & 255];
           }
           wire::Reader commands(plaintext);
+          bool profile_seen = false;
           while (!commands.empty()) {
             require(commands.varuint() != 0, "Reliable sequence must be nonzero");
             const auto command = commands.varuint();
             if (command == server_command::identity) {
               identity = commands.cstring(128);
             } else if (command == server_command::profile) {
+              profile_seen = true;
               const auto length = commands.varuint();
               read_profile(commands.take(length));
             } else if (command == server_command::settings) {
@@ -683,6 +685,7 @@ struct Client {
             } else if (command == server_command::initialize) {
               require(commands.varuint() == 0, "Native settings must initialize before restore");
             } else if (command == server_command::pickup_notice) {
+              require(!profile_seen, "Pickup notice must precede its absolute profile");
               // Original collected-petal notice: type, rarity, count.
               const auto type = commands.varuint();
               const auto rarity = commands.u8();
@@ -2720,6 +2723,56 @@ void replacement_pickup_resume(const std::filesystem::path& path, std::string& i
           "Shutdown fixture requires an outstanding pickup notification");
 }
 
+void busy_session_writer(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  guests.enable_nonblocking_writes();
+  w::WorldInstance world(core::WorldInstanceId(41), garden(), 37, content_catalog());
+  world.enqueue_fixture("empty");
+  world.step(.05);
+  app::Sessions sessions(guests, &world);
+  Client client(sessions), other(sessions), joining(sessions);
+  client.identify();
+  other.identify();
+  const auto name = wire::Writer{}.cstring("BusyPlayer").bytes;
+  const auto batch = requests({{1, client_command::ready, {1}},
+                               {2, client_command::nickname, name}});
+  const auto encoded = client.codec.encode_client(batch);
+  const auto greeting = joining.codec.encode_client(hello(""));
+  sqlite3* raw{};
+  require(sqlite3_open(path.string().c_str(), &raw) == SQLITE_OK, "Cannot open competing writer");
+  std::unique_ptr<sqlite3, decltype(&sqlite3_close)> blocker(raw, sqlite3_close);
+  require(sqlite3_exec(raw, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK,
+          "Cannot reserve session writer");
+  const auto start = std::chrono::steady_clock::now();
+  require(client.session.receive(encoded).retry && joining.session.receive(greeting).retry &&
+              std::chrono::steady_clock::now() - start < std::chrono::milliseconds(100),
+          "A competing commit must defer whole frames without waiting for SQLite");
+  other.send(requests({{1, client_command::ready, {1}}, {2, client_command::input, input(0, 50)}}));
+  world.step(.05);
+  client.publish(false);
+  other.publish();
+  require(client.request_ack == 0 && other.request_ack == 2 && world.players().live_count() == 1 &&
+              guests.name(client.identity).empty(),
+          "Busy admission applied a prefix or blocked another client");
+  blocker.reset();
+  require(guests.pickup(client.identity, "while-queued", 1, 1).committed,
+          "Cannot commit a pickup before retrying session feedback");
+  client.observe(client.session.receive(encoded));
+  require(client.pickup_notices.size() == 1 && client.inventory[11] == 1 &&
+              guests.pending_pickups(client.identity).size() == 1,
+          "Retried feedback must pair the new inventory with its unconfirmed pickup");
+  joining.observe(joining.session.receive(greeting));
+  const auto version = guests.profile_version(client.identity);
+  client.send(batch);
+  world.step(.05);
+  client.publish();
+  require(!client.closed && client.request_ack == 2 && !joining.identity.empty() &&
+              client.pickup_notices.size() == 1 && guests.pending_pickups(client.identity).empty() &&
+              guests.name(client.identity) == "BusyPlayer" &&
+              guests.profile_version(client.identity) == version,
+          "Retry lost codec state, changed request order or repeated a committed write");
+}
+
 void slow_reward_writer(const std::filesystem::path& path) {
   florr::store::Guests guests(path);
   auto writer = guests.open_reward_writer();
@@ -4083,6 +4136,7 @@ int main(int argc, char** argv) {
     replacement_pickup_resume(database, identity);
     std::string bonus_identity;
     replacement_pickup_resume(temporary.path / "bonus-pickup.sqlite", bonus_identity, 3);
+    busy_session_writer(temporary.path / "busy-session.sqlite");
     slow_reward_writer(temporary.path / "slow-rewards.sqlite");
     delayed_pickup_receipts(temporary.path / "delayed-pickup.sqlite");
     drop_merge_projection(temporary.path / "drop-merge.sqlite");

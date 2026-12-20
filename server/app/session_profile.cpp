@@ -165,6 +165,30 @@ void apply_change(wire::GuestProfile& profile, const store::ProfileChange& chang
 }
 }  // namespace
 
+bool Session::append_profile_commands(std::vector<wire::ReliableCommand>& commands,
+                                      std::uint32_t tick) {
+  // A reward can commit after the batch read or while a request is deferred.
+  // Use the version actually encoded to bound both notices and their receipt.
+  auto& state = *state_;
+  const auto profile = stored_profile(sessions_.guests_, state, sessions_.router_,
+                                      sessions_.unix_seconds(), &state.profile_version);
+  if (state.sent_profile_version < state.profile_version) {
+    const auto pickups = sessions_.guests_.try_pickup_range(
+        state.identity, state.sent_profile_version, state.profile_version);
+    if (!pickups) return false;
+    for (const auto& pickup : *pickups) {
+      commands.push_back({++state.reliable_sequence,
+                          wire::pickup_notice_command(pickup.type, pickup.rarity,
+                                                      static_cast<std::uint32_t>(pickup.count))});
+    }
+  }
+  commands.push_back({++state.reliable_sequence, wire::profile_command(profile)});
+  state.sent_profile_version = state.profile_version;
+  state.ban_profile_pending = false;
+  state.track_profile(tick);
+  return true;
+}
+
 wire::GuestProfile stored_profile(store::Guests& guests, const LogicalSession& state,
                                   const WorldRouter* router, double now, std::uint64_t* read_version) {
   auto version = guests.profile_version(state.identity);
@@ -255,6 +279,9 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
       router_->reset_document(state.account, router_->persistent_map(state.account));
     }
     state.profile_deliveries.clear();
+    // The first absolute profile for a different account establishes a new
+    // baseline. Its version cannot be compared to the previous account's.
+    state.sent_profile_version = guests_.profile_version(identity);
     state.social_outbox.clear();
     state.social_projection.clear();
     state.guild_tag_projection.clear();

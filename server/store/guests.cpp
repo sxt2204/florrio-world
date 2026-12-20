@@ -182,6 +182,7 @@ AccountResult Guests::register_account(const std::string& value, const std::stri
   }
   // Password work must happen outside the shared store lock.
   const auto verifier = hash_password(password);
+  auto admission = background_write_access();
   std::lock_guard lock(mutex_);
   const auto token = core::random_token();
   {
@@ -230,6 +231,7 @@ AccountResult Guests::reset_password(const std::string& token, const std::string
   }
   // Permanent names can be read before hashing. Claim a first name in the password transaction.
   const auto verifier = hash_password(password);
+  auto admission = background_write_access();
   std::lock_guard lock(mutex_);
   Transaction transaction(db_);
   if (current.empty()) {

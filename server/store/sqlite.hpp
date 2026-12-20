@@ -67,6 +67,10 @@ void run(sqlite3* db, const char* sql, const Args&... args) {
   Statement(db, sql, args...).step();
 }
 
+struct WriterBusy : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
 // BEGIN IMMEDIATE serializes drop claims and balance checks across connections.
 // Any failure, including a busy writer or failed commit, rolls the work back.
 struct Transaction {
@@ -77,7 +81,13 @@ struct Transaction {
     read
   };
   explicit Transaction(sqlite3* database, Mode mode = Mode::write) : db(database) {
-    execute(db, mode == Mode::read ? "BEGIN" : "BEGIN IMMEDIATE");
+    if (mode == Mode::read) {
+      execute(db, "BEGIN");
+      return;
+    }
+    const auto rc = sqlite3_exec(db, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr);
+    if (rc == SQLITE_BUSY) throw WriterBusy(sqlite3_errmsg(db));
+    check(rc, db);
   }
   Transaction(const Transaction&) = delete;
   Transaction& operator=(const Transaction&) = delete;

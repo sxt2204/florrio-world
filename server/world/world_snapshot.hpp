@@ -48,7 +48,7 @@ class WorldSnapshot {
     sim::PlayerRecord record;
     PlayerStats stats;
     TalentEffects effects;
-    TalentSet talents;
+    std::shared_ptr<const TalentSet> talents;
     std::optional<Loadout> loadout;
     std::array<PetalSlotStatus, active_loadout_slots> slots;
     std::optional<WorldEntityView> npc;

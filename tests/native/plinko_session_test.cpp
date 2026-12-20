@@ -60,6 +60,7 @@ struct Fixture {
   app::Session session;
   wire::Codec codec;
   std::vector<Roll> rolls;
+  std::uint32_t chips_received{};
   bool profile{};
   Fixture(const std::filesystem::path& path, const std::string& name)
       : guests(path), account(guests.identify("").token),
@@ -103,6 +104,11 @@ struct Fixture {
           case sc::profile:
             (void)fields.take(fields.varuint()); profile = true;
             break;
+          case sc::pickup_notice:
+            require(!profile && fields.varuint() == 75 && fields.u8() == 0,
+                    "The Chip pickup must precede the updated inventory");
+            chips_received += fields.varuint();
+            break;
           case sc::notice:
             (void)fields.cstring(); (void)fields.take(3);
             break;
@@ -123,11 +129,12 @@ void hel_requests(const std::filesystem::path& path) {
           "Hel's native home tab must accept a roll and return its animation plus profile");
   const auto payout = core::plinko_multiplier(*fixture.rolls[0].path);
   const auto balance = count(fixture.guests, fixture.account);
-  require(fixture.rolls[0].payouts[0] == payout && balance == 99 + payout &&
+  require(fixture.chips_received == 100 && fixture.rolls[0].payouts[0] == payout && balance == 99 + payout &&
               fixture.guests.profile_version(fixture.account) == version + 1,
           "Plinko feedback and persisted Chip balance must use the same path");
   fixture.send(reliable(bet(1, 0)));
-  require(fixture.rolls.empty() && count(fixture.guests, fixture.account) == balance &&
+  require(fixture.rolls.empty() && fixture.chips_received == 100 &&
+              count(fixture.guests, fixture.account) == balance &&
               fixture.guests.profile_version(fixture.account) == version + 1,
           "A repeated reliable sequence must not settle a second roll");
   fixture.send(reliable(wire::Writer{}.append(bet(2, 1)).append(bet(3, 2)).append(bet(4, 3)).bytes));

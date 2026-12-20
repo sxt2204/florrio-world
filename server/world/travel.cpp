@@ -268,7 +268,7 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
       controlled && controlled->account != incoming.account) {
     return false;
   }
-  talents_[incoming.account] = {incoming.talents, talent_effects(incoming.talents)};
+  talents_.insert_or_assign(incoming.account, ActiveTalents(incoming.talents));
   levels_[incoming.account] = incoming.level;
   second_chance_ready_[incoming.account] = elapsed_ + incoming.second_chance_remaining;
   start_hel_second_chance_cooldown(incoming.account);

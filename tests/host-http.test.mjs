@@ -345,6 +345,27 @@ test('World resource host and native socket boundaries', { timeout: 30000 }, asy
     });
     const host = await startWorldHost({ database: path.join(directory, 'production.sqlite') });
     hosts.push(host);
+    await t.test('TCP resets during upgrades leave other sockets usable', async () => {
+      const survivor = rawSocket(host.url);
+      try {
+        assert.equal((await survivor.next()).status, 101);
+        for (const [options, status] of [
+          [{}, 101],
+          [{ route: '/world/socket/world-map-0' }, 101],
+          [{ origin: 'http://invalid' }, 403],
+          [{ route: '/missing' }, 404],
+        ]) {
+          const peer = rawSocket(host.url, options);
+          assert.equal((await peer.next()).status, status);
+          peer.socket.resetAndDestroy();
+        }
+        survivor.send(2, Buffer.from([0]));
+        assert.deepEqual(await survivor.next(), { opcode: 2, bytes: Buffer.from([0]) });
+        assert.equal((await fetch(host.url + 'world/health')).status, 200);
+      } finally {
+        survivor.close();
+      }
+    });
     await t.test('simulation and publishing default to 30 ms', () => {
       const startup = JSON.parse(
         host.nativeLog.split('\n').find((line) => line.startsWith('{"event":"startup"')),

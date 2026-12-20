@@ -523,6 +523,38 @@ std::unique_ptr<Guests> Guests::open_reward_writer() {
   return store;
 }
 
+std::unique_ptr<Guests> Guests::open_account_store() {
+  auto store = open_reward_writer();
+  if (store) check(sqlite3_busy_timeout(store->db_, 250), store->db_);
+  return store;
+}
+
+void Guests::enable_nonblocking_writes() {
+  check(sqlite3_busy_timeout(db_, 0), db_);
+  nonblocking_writes_ = true;
+}
+
+std::unique_lock<std::mutex> Guests::background_write_access() {
+  return std::unique_lock(operations_->writer);
+}
+
+std::unique_lock<std::mutex> Guests::try_write_access() {
+  if (!nonblocking_writes_) return background_write_access();
+  std::unique_lock admission(operations_->writer, std::try_to_lock);
+  if (!admission) return {};
+  std::unique_lock lock(mutex_, std::try_to_lock);
+  if (!lock) return {};
+  // The admission lock covers all host writers. Also check for an external
+  // WAL writer before accepting a frame. Each store operation still owns its
+  // own transaction and publishes its replay key only after COMMIT.
+  try {
+    Transaction probe(db_);
+  } catch (const WriterBusy&) {
+    return {};
+  }
+  return admission;
+}
+
 Guests::~Guests() {
   sqlite3_close(db_);
 }

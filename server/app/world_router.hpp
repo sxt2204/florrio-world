@@ -87,6 +87,7 @@ class WorldRouter {
   struct StepTiming {
     TimingWindow::Clock::time_point started, finished;
     TimingWindow::Clock::duration callback_wait{};
+    TimingWindow::Clock::time_point collected{};
   };
   // Start/poll/wait and every external callback belong to the session owner.
   // Only simulation runs on the coordinator. Transfers finalize in poll/wait.

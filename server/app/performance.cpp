@@ -62,10 +62,28 @@ void LoopTimings::record_cycle(Clock::time_point started, Clock::time_point fini
   cycles_.record(finished - started, finished);
 }
 
+void LoopTimings::record_pipeline_cycle(const PipelineCycle& cycle) {
+  record_cycle(cycle.started, cycle.finished);
+  while (!pipeline_cycles_.empty() &&
+         (pipeline_cycles_.front().finished <= cycle.finished - TimingWindow::window ||
+          pipeline_cycles_.size() >= TimingWindow::sample_limit)) {
+    pipeline_cycles_.pop_front();
+  }
+  pipeline_cycles_.push_back(cycle);
+}
+
 LoopTimingSummary LoopTimings::summarize(std::chrono::nanoseconds interval,
                                         Clock::time_point now) const {
+  // Maxima of independent timing windows may come from different frames.
+  std::optional<PipelineCycle> slowest;
+  for (const auto& cycle : pipeline_cycles_) {
+    if (cycle.finished <= now - TimingWindow::window || cycle.finished > now) continue;
+    if (!slowest || cycle.finished - cycle.started > slowest->finished - slowest->started) {
+      slowest = cycle;
+    }
+  }
   return {cycles_.summarize(interval, now), intervals_.summarize(interval, now),
-          delays_.summarize(interval, now)};
+          delays_.summarize(interval, now), slowest};
 }
 
 }  // namespace florr::app

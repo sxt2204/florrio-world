@@ -560,9 +560,15 @@ ShopState Guests::shop(const std::string& token, const core::ShopRules& rules, d
   std::lock_guard lock(mutex_);
   const auto rotation = current_shop_rotation(db_);
   if (!rotation || *rotation < static_cast<std::int64_t>(now) / ShopState::rotation_seconds) {
-    Transaction write(db_);
-    ensure_shop(db_, rules, now);
-    write.commit();
+    try {
+      Transaction write(db_);
+      ensure_shop(db_, rules, now);
+      write.commit();
+    } catch (const WriterBusy&) {
+      // Continue projecting the committed offers until the next refresh.
+      // Purchases always revalidate the rotation in their write transaction.
+      if (!rotation || !nonblocking_writes_) throw;
+    }
   }
   Transaction snapshot(db_, Transaction::Mode::read);
   auto result = read_shop(db_, token);

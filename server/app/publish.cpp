@@ -305,31 +305,8 @@ void Session::append_profile_update(std::vector<Bytes>& frames, std::uint32_t ti
     return;
   }
   std::vector<wire::ReliableCommand> commands;
-  // An older, unacknowledged page must not hide newly committed drops.
-  constexpr std::size_t page_size = 128;
-  auto cursor = state_->sent_profile_version;
-  while (cursor < state_->profile_version) {
-    const auto page = sessions_.guests_.pending_pickups(state_->identity, page_size, cursor);
-    for (const auto& pickup : page) {
-      if (pickup.version > state_->profile_version) {
-        break;
-      }
-      commands.push_back({++state_->reliable_sequence,
-                          wire::pickup_notice_command(pickup.type, pickup.rarity,
-                                                      static_cast<std::uint32_t>(pickup.count))});
-    }
-    if (page.size() < page_size) {
-      break;
-    }
-    cursor = page.back().version;
-  }
-  commands.push_back(
-      {++state_->reliable_sequence,
-       wire::profile_command(stored_profile(sessions_.guests_, *state_, sessions_.router_, sessions_.unix_seconds()))});
+  if (!append_profile_commands(commands, tick)) return;
   frames.push_back(codec_.encode_server(wire::reliable_frame(state_->epoch, commands)));
-  state_->sent_profile_version = state_->profile_version;
-  state_->ban_profile_pending = false;
-  state_->track_profile(tick);
 }
 
 Result Session::resume_world() {
@@ -591,13 +568,17 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
       if (session.identified_ && !session.closed_) session.update_ban();
       if (!session.publishes() || !current(session.state_)) continue;
       session.sync_world();
-      session.settle_equipment_slots();
       auto& state = *session.state_;
       const auto now = unix_seconds();
       const auto day = static_cast<std::int64_t>(std::floor((now + 8 * 3600) / 86400));
-      if (day > state.login_stars_day) {
-        guests_.claim_daily_stars(state.identity, now);
-        state.login_stars_day = day;
+      if (state.deferred_equipment_resize || day > state.login_stars_day) {
+        if (auto admission = guests_.try_write_access()) {
+          session.settle_equipment_slots();
+          if (day > state.login_stars_day) {
+            guests_.claim_daily_stars(state.identity, now);
+            state.login_stars_day = day;
+          }
+        }
       }
       if (state.world && state.world->catalog()) {
         refresh_shop_projection(*state.world->catalog());
@@ -621,11 +602,15 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
     return a->session->state_->pending_forge->ready_at <
            b->session->state_->pending_forge->ready_at;
   });
-  for (auto* item : forge_attempts) {
-    try {
-      item->session->finish_forge();
-    } catch (...) {
-      item->error = std::current_exception();
+  if (!forge_attempts.empty()) {
+    if (auto admission = guests_.try_write_access()) {
+      for (auto* item : forge_attempts) {
+        try {
+          item->session->finish_forge();
+        } catch (...) {
+          item->error = std::current_exception();
+        }
+      }
     }
   }
   if (forge_projection_dirty_) {
@@ -733,10 +718,9 @@ void Sessions::publish(std::span<Publication> batch, const PublishOptions& optio
         const auto add = [&](core::EntityId id) { selection.render.push_back(id); };
         // Remote squad/guild flower references do not need their surrounding
         // entities. All flower views are cheap and shared across observers.
-        for (const auto& [account, record] : world->players().records()) {
-          (void)account;
+        world->players().for_each_present([&](const auto& record) {
           if (record.body.valid()) add(record.body);
-        }
+        });
         for (const auto* state : observers) {
           const auto* player = world->players().find_life(state->life);
           const auto* body = player ? world->bodies().find(player->body) : nullptr;

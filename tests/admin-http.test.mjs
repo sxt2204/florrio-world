@@ -737,6 +737,13 @@ for (const tickPublishPipeline of ['on', 'off']) {
         assert.ok(result.simulationCallbackWait.samples > 0);
         assert.ok(result.boundaryRequestWait.samples > 0);
         assert.ok(result.pipeline.boundaryQueuePeak > 0);
+        const cycle = result.slowestPipelineCycle;
+        const total = cycle.simulationMs + cycle.handoffMs + cycle.routingMs +
+          cycle.boundaryMs + cycle.publishMs;
+        assert.ok(Math.abs(cycle.cycleMs - total) < 1e-6);
+        assert.ok(cycle.callbackWaitWithinSimulationMs <= cycle.simulationMs);
+      } else {
+        assert.equal(result.slowestPipelineCycle, null);
       }
       for (const method of ['POST', 'PUT', 'PATCH']) {
         assert.equal(
