@@ -72,7 +72,10 @@ def command_records(data, build=None, direction=None, offset=0, terminated=False
                     packed_bit = (packed_bit + 1) & 7
                     continue
                 packed_bit = 0
-                if kind == 'blob':
+                if kind == 'optional_u16':
+                    present = reader.number('B') & 1
+                    values.append(reader.number('H') if present else None)
+                elif kind == 'blob':
                     length = reader.varuint()
                     values.append({'offset': reader.offset, 'byteLength': length})
                     payload = reader.take(length)

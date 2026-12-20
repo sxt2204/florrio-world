@@ -74,6 +74,7 @@ class WorldSnapshot {
   std::deque<WorldEvent> events_;
   std::vector<PetalStateView> petals_;
   std::map<core::AccountId, SnapshotInterest> interests_;
+  HelScoreboard hel_scoreboard_;
 };
 
 // The live adapter preserves synchronous tools/tests. Frozen publication uses
@@ -126,6 +127,9 @@ class WorldRead {
   [[nodiscard]] TalentEffects talent_stats(core::AccountId account) const;
   [[nodiscard]] PlayerStats player_stats(core::LifeId life) const;
   [[nodiscard]] bool pyramid_has_map(core::AccountId account) const;
+  [[nodiscard]] HelScoreboard hel_scoreboard() const {
+    return frozen_ ? frozen_->hel_scoreboard_ : live_->hel_scoreboard();
+  }
   [[nodiscard]] std::array<PetalSlotStatus, active_loadout_slots>
   petal_slot_status(core::LifeId life) const;
   [[nodiscard]] std::optional<WorldEntityView> nearby_npc(core::AccountId account) const;

@@ -309,15 +309,13 @@ void independent_private_rolls_and_solo_compatibility() {
   require(original.rewarded() == std::set<std::uint64_t>({1, 2}) && original.defeats.size() == 48,
           "Independent solo contributors must each receive their qualifying rewards");
 
-  Fixture public_loot{};
+  Fixture uncredited{1, 2};
   for (unsigned kill = 0; kill < 24; ++kill) {
-    public_loot.world.profile(public_loot.mob())->health = 0;
-    public_loot.world.step(.05);
+    uncredited.world.profile(uncredited.mob())->health = 0;
+    uncredited.world.step(.05);
   }
-  require(!public_loot.world.drops().empty() && public_loot.defeats.empty() &&
-              std::all_of(public_loot.world.drops().begin(), public_loot.world.drops().end(),
-                          [](const auto& drop) { return !drop.owner.valid(); }),
-          "Unattributed environmental deaths lost their existing public roll");
+  require(uncredited.world.drops().empty() && uncredited.defeats.empty(),
+          "Deaths without player contributions must not reward bystanders or create public loot");
 }
 void retry_keys_and_overlapping_pickups() {
   Fixture fixture{1, 2};

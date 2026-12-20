@@ -29,6 +29,7 @@ struct PetalRarityRules {
   std::optional<double> damage;
   std::optional<std::array<double, 4>> health4;
   std::optional<std::array<double, 4>> damage4;
+  std::optional<std::array<double, 2>> damage_range;
   std::optional<double> heal;
   std::optional<double> heal_per_second;
   std::optional<double> duration_seconds;

@@ -347,12 +347,13 @@ inline std::vector<std::uint8_t> petal_flags_delta(std::uint32_t handle, std::ui
 
 // projectile_type selects the native projectile renderer:
 // 1 Dandelion, 2 Hornet missile, 3 Scorpion poison missile, 5 Bumble Bee pollen,
-// 6 Mantis pea, 7 Wasp missile, 8 Shell pearl, 11 Mecha Wasp missile.
+// 6 Mantis pea, 7 Wasp missile, 8 Shell pearl, 9 Hel Wasp missile,
+// 10 Hel Beetle pentagram, 11 Mecha Wasp missile (Hel recording, 52618cae).
 inline std::vector<std::uint8_t> mob_projectile_appearance_delta(
     std::uint32_t handle, std::uint8_t type, std::uint32_t source_handle = 0,
     bool attached = false) {
-  if (!handle || (type != 1 && type != 2 && type != 3 && type != 11 &&
-                 (type < 5 || type > 8)) ||
+  if (!handle || (type != 1 && type != 2 && type != 3 &&
+                 (type < 5 || type > 11)) ||
       (attached && !source_handle)) {
     throw std::runtime_error("Invalid mob projectile appearance");
   }

@@ -77,6 +77,9 @@ mecha 刷新。Garden 入口和 `br/factory` 的显式列表不在这次校准�
 时和 `garden` / `desert` 等池一样按总权重 1,570 归一化。Factory 的 `assembler:1`
 区不受影响，其他地图的显式权重保持原样。
 
+`tools/maps/compile_world.py` 仅将 `factory` 地图中的这条原始完整权重串转换为命名池，
+保证重新生成地图时保留校准；原始 properties / raw 仍完整保留。
+
 ## 实现与验证
 
 | 文件 | 改动 |

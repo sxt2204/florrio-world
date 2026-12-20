@@ -215,6 +215,8 @@ struct EconomyResult {
   std::uint64_t version{};
   std::uint32_t produced{}, consumed{};
   std::string error;
+  // Retained with the economic receipt so retries use the original Plinko path.
+  std::optional<std::uint16_t> plinko_path;
 };
 
 struct NpcResult : EconomyResult {
@@ -412,6 +414,9 @@ class Guests {
   EconomyResult craft(const std::string& token, const std::string& key, std::uint32_t type,
                       int rarity, std::uint32_t selected, std::uint32_t observed_count,
                       const std::function<CraftRoll()>& next_roll);
+  EconomyResult plinko(const std::string& token, const std::string& key, std::uint32_t roll,
+                       std::uint32_t type, int rarity,
+                       const std::function<std::uint32_t()>& next_path);
   [[nodiscard]] NpcStatus npc_status(const std::string& token, double now) const;
   [[nodiscard]] std::vector<ForgeState> forge_states() const;
   NpcResult trade(const std::string& token, const std::string& key, std::uint32_t type,
@@ -471,6 +476,9 @@ class Guests {
   [[nodiscard]] std::optional<WorldProgress> world_progress(const std::string& token) const;
   [[nodiscard]] std::vector<std::string> visited_maps(const std::string& token) const;
   void save_world_progress(const std::string& token, const WorldProgress& progress);
+  [[nodiscard]] double hel_until(const std::string& token) const;
+  // Commit discovery, home selection and the absolute Mark deadline together.
+  void mark_in_hel(const std::string& token, double until);
   [[nodiscard]] std::optional<std::string> account_by_name(const std::string& name) const;
   [[nodiscard]] std::optional<std::string> account_by_public_id(const std::string& id) const;
   [[nodiscard]] std::optional<Guild> guild(const std::string& token) const;

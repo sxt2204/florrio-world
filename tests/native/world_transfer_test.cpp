@@ -96,7 +96,7 @@ void all_enabled_resources_load_and_spawn() {
     check(fixture.active_bodies() == 1, "enabled map spawned duplicate bodies");
     ++enabled;
   }
-  check(enabled == 9, "enabled map denominator changed without updating acceptance");
+  check(enabled == 10, "enabled map denominator changed without updating acceptance");
 }
 
 void developer_fixtures_stay_clear_of_live_return_warps() {
@@ -646,7 +646,7 @@ void failure_and_reconnect_keep_one_authoritative_source() {
     return result;
   };
   reject("missing-map", "", before.life, fixture.connection, "missing");
-  reject("hel", "", before.life, fixture.connection, "disabled-map");
+  reject("pvp1", "", before.life, fixture.connection, "disabled-map");
   reject("br/pyramid", "to_desert", before.life, fixture.connection, "dynamic");
   reject("desert", "missing-point", before.life, fixture.connection, "missing-point");
   reject("desert", "to_garden", core::LifeId(before.life.value() + 1), fixture.connection,

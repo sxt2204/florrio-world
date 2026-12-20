@@ -584,7 +584,8 @@ bool WorldRouter::restore_map(core::AccountId account, const std::string& map) {
   if (owners_.contains(account)) {
     return true;
   }
-  auto* destination = map == "crystal_room" ? ensure_crystal_room(account) : ensure_world(map);
+  const auto route = hel_locked(account) ? std::string("hel") : map;
+  auto* destination = route == "crystal_room" ? ensure_crystal_room(account) : ensure_world(route);
   if (!destination) {
     return false;
   }
@@ -599,8 +600,11 @@ void WorldRouter::enter_start_map(core::AccountId account, world::WorldInstance&
 }
 void WorldRouter::reset_document(core::AccountId account, const std::string& saved_map) {
   const auto remembered = selected_maps_.find(account);
-  const auto map = remembered != selected_maps_.end() ? remembered->second : saved_map;
+  const bool confined = hel_locked(account);
+  const auto map = confined ? std::string("hel") :
+                   remembered != selected_maps_.end() ? remembered->second : saved_map;
   auto* destination = is_main_map(map) ? ensure_world(map) : &primary_;
+  if (!destination && confined) throw std::runtime_error("Hel confinement destination unavailable");
   if (!destination) destination = &primary_;
   selected_maps_[account] = destination->map().map_id();
   auto* source = world_for(account);
@@ -615,6 +619,7 @@ void WorldRouter::reset_document(core::AccountId account, const std::string& sav
   release_private_world(account);
 }
 bool WorldRouter::select_start_map(core::AccountId account, const std::string& map) {
+  if (map != "hel" && hel_locked(account)) return false;
   auto* destination = ensure_world(map);
   if (!destination) return false;
   selected_maps_[account] = map;
@@ -630,6 +635,27 @@ bool WorldRouter::select_start_map(core::AccountId account, const std::string& m
     release_private_world(account);
   }
   return true;
+}
+void WorldRouter::set_mark_handler(std::function<bool(core::AccountId, double)> handler,
+                                    const core::WallClock* clock) {
+  mark_handler_ = std::move(handler);
+  wall_clock_ = clock;
+}
+void WorldRouter::restore_hel_until(core::AccountId account, double until) {
+  if (!account.valid() || !std::isfinite(until) || until < 0) {
+    throw std::invalid_argument("Invalid Hel confinement deadline");
+  }
+  if (until > 0) hel_deadlines_[account] = until;
+  else hel_deadlines_.erase(account);
+}
+double WorldRouter::hel_until(core::AccountId account) const {
+  const auto found = hel_deadlines_.find(account);
+  return found == hel_deadlines_.end() ? 0 : found->second;
+}
+bool WorldRouter::hel_locked(core::AccountId account) const {
+  const core::SystemWallClock system;
+  const auto now = static_cast<double>((wall_clock_ ? wall_clock_ : &system)->unix_milliseconds()) / 1000;
+  return hel_until(account) > now;
 }
 bool WorldRouter::abandon_termite_mound(core::AccountId account) {
   auto* source = world_for(account);
@@ -716,6 +742,7 @@ TransferOperation WorldRouter::transfer_to(core::AccountId account,
     result.reason = "transfer-capacity";
     return result;
   }
+  if (destination != "hel" && hel_locked(account)) return reject("hel-locked");
   const auto snapshot = source->transfer_snapshot(account);
   if (!snapshot || snapshot->life != expected_life || snapshot->connection != connection) {
     return reject("stale-life-or-controller");
@@ -846,6 +873,86 @@ void WorldRouter::wait_step(bool start_scheduled_now) {
   if (stepping_ && async_ && start_scheduled_now) async_->start_scheduled_now();
   while (!poll_step()) async_->wait();
 }
+void WorldRouter::update_marks() {
+  // Drain first: creating Hel may insert a new entry in worlds_. All workers
+  // have joined, so reservations and source-life checks remain stable here.
+  for (const auto& [route, instance] : worlds_) {
+    (void)route;
+    for (const auto& request : instance->take_mark_requests()) {
+      pending_marks_.insert_or_assign(request.account, PendingMark{instance, request});
+    }
+  }
+  for (auto entry = pending_marks_.begin(); entry != pending_marks_.end();) {
+    const bool completed = [&] {
+      const auto account = entry->first;
+      auto& pending = entry->second;
+      auto* source = pending.source;
+      if (world_for(account) != source) return true;
+      const auto* player = source->players().find_account(account);
+      const auto life = pending.request.life;
+      if (!player || player->life != life || player->phase != sim::PlayerPhase::dead) return true;
+      if (!player->controller.valid() || source->elapsed() < pending.retry_at) return false;
+      pending.retry_at = source->elapsed() + 1;
+      const auto snapshot = source->mark_transfer_snapshot(account, life);
+      if (!snapshot) return true;
+      if (active_transfers_.contains(account)) return false;
+      auto* target = ensure_world("hel");
+      if (!target || (target != source && operations_.size() >= 16384)) return false;
+      const auto spawn = target->available_mark_spawn(account);
+      if (!spawn) return false;
+      if (target != source) {
+        if (!target->can_receive_transfer(account, *spawn)) return false;
+        const auto* controlled = target->players().find_connection(snapshot->connection);
+        if (controlled && controlled->account != account) return false;
+      }
+      if (pending.committed_until == 0) {
+        const core::SystemWallClock system;
+        const auto now = static_cast<double>(
+            (wall_clock_ ? wall_clock_ : &system)->unix_milliseconds()) / 1000;
+        const auto until = now + pending.request.confinement_seconds;
+        if (mark_handler_ && !mark_handler_(account, until)) return false;
+        pending.committed_until = until;
+        restore_hel_until(account, until);
+        selected_maps_[account] = "hel";
+      }
+      if (target == source) {
+        if (!source->mark_respawn(life, *spawn)) return false;
+        remember(account, *target);
+        return true;
+      }
+      TransferOperation operation;
+      operation.key = "mark-" + std::to_string(source->id().value()) + "-" +
+                      std::to_string(life.value());
+      operation.source = source->map().map_id();
+      for (const auto& [route, instance] : worlds_) {
+        if (instance == source) { operation.source = route; break; }
+      }
+      operation.destination = "hel";
+      operation.account = account;
+      operation.source_life = life;
+      operation.source_position = snapshot->position;
+      operation.immediate = true;
+      // Both methods were preflighted above on this simulation boundary. A
+      // durable deadline already points to Hel if an invariant ever fails.
+      if (!source->detach_mark_transfer(account, life) ||
+          !target->accept_transfer(*snapshot, *spawn)) {
+        throw std::runtime_error("Reserved Mark transfer failed after persistence");
+      }
+      operation.phase = TransferPhase::active;
+      operation.destination_life = target->players().find_account(account)->life;
+      remember(account, *target);
+      target->set_reentry_point(account, std::nullopt);
+      warp_armed_[account] = false;
+      warp_ingress_.erase(account);
+      warp_lives_[account] = operation.destination_life;
+      const auto identity = std::make_pair(account, operation.key);
+      active_transfers_.emplace(account, &operations_.emplace(identity, operation).first->second);
+      return true;
+    }();
+    if (completed) entry = pending_marks_.erase(entry);
+    else ++entry;
+  }
+}
 void WorldRouter::finish_step(std::exception_ptr error) {
   stepping_ = false;
   for (const auto& [account, level] : pending_levels_) {
@@ -853,6 +960,7 @@ void WorldRouter::finish_step(std::exception_ptr error) {
   }
   pending_levels_.clear();
   if (error) std::rethrow_exception(error);
+  update_marks();
   update_termite_mounds();
   prune_private_worlds();
   std::erase_if(map_timings_, [&](const auto& item) { return !worlds_.contains(item.first); });

@@ -133,6 +133,9 @@ struct LogicalSession {
   bool ban_profile_pending{};
   bool ban_applied{};
   Bytes last_npc_interaction;
+  std::uint32_t hel_scoreboard_handle{};
+  std::map<core::EntityId, std::uint32_t> hel_score_handles;
+  Bytes last_hel_scoreboard;
   std::shared_ptr<const Bytes> unique_cooldowns, last_unique_cooldowns;
   std::shared_ptr<const Bytes> shop_projection, last_shop_projection;
   std::int64_t login_stars_day{-1};
@@ -206,10 +209,13 @@ struct LogicalSession {
   std::uint32_t next_handle{32772};
   std::vector<std::uint32_t> reusable_handles;
   std::set<std::uint32_t> allocated_handles;
-  std::uint32_t allocate_handle(std::optional<std::uint8_t> card_suit = {}) {
+  std::uint32_t allocate_handle(std::optional<std::uint8_t> card_suit = {},
+                                std::optional<std::uint8_t> domino_tile = {}) {
     const auto matches = [&](std::uint32_t handle) {
       // The original Card renderer hashes the native entity handle for its suit.
-      return !card_suit || (((handle >> 15) ^ handle) & 3u) == *card_suit;
+      // Domino uses a separate 28-tile hash; preserve the authoritative damage roll.
+      return (!card_suit || (((handle >> 15) ^ handle) & 3u) == *card_suit) &&
+             (!domino_tile || (((handle & 32767u) ^ (handle >> 15)) % 28u) == *domino_tile);
     };
     std::uint32_t handle;
     auto reusable = reusable_handles.end();
@@ -271,7 +277,10 @@ class Sessions {
         passkeys_(std::move(passkeys)), clock_(clock) {
     reload_super_spawn_cooldowns();
     reload_spawn_area_settings();
+    configure_marks();
   }
+  ~Sessions();
+  void configure_marks();
   void reload_spawn_area_settings();
   void reload_super_spawn_cooldowns() {
     if (!world_) return;

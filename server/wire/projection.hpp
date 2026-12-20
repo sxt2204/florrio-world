@@ -104,6 +104,9 @@ inline std::uint16_t map_resource_kind(std::string_view name) {
   if (name == "sewers") {
     return 17;
   }
+  if (name == "hel") {
+    return 16;
+  }
   if (name == "factory") {
     return 19;
   }
@@ -226,6 +229,13 @@ inline std::vector<std::uint8_t> position_delta(const BasicEntity& entity) {
       .varuint((angle - position_y) ^ protocol::tags::xor_mask).u16(entity.angle)
       .varuint(protocol::tags::end);
   return writer.take();
+}
+
+// Original command83 calls f2547: consume the pending position/angle and set
+// interpolation starts to their targets. Embed after position records in one snapshot.
+inline std::vector<std::uint8_t> snap_transform_command(std::uint32_t handle) {
+  if (!handle) throw std::runtime_error("Invalid transform snap projection");
+  return Writer{}.varuint(protocol::server_command::snap_transform).u32(handle).bytes;
 }
 
 inline std::vector<std::uint8_t> radius_delta(std::uint32_t handle, float radius) {

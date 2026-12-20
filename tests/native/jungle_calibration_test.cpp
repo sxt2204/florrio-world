@@ -131,8 +131,10 @@ void relic_players_share_with_friendly_termite() {
   check(near(world->profile(wild)->health, 1000), "player damage never spreads to wild termites");
 }
 void relic_pvp_squads_and_eternal_aura() {
-  for (const bool pvp : {false, true}) {
-    auto world = make_world(3, pvp, pvp ? "hel" : "fixture");
+  for (const auto& map : {"fixture", "rift", "hel"}) {
+    const bool pvp = std::string(map) != "fixture";
+    const bool hel = std::string(map) == "hel";
+    auto world = make_world(3, pvp, map);
     world->set_squad_handler([](core::AccountId account) {
       return account == core::AccountId(3) ? std::vector<core::AccountId>{}
           : std::vector{core::AccountId(1), core::AccountId(2)};
@@ -161,15 +163,18 @@ void relic_pvp_squads_and_eternal_aura() {
     world->profile(shot)->damage = 90;
     world->profile(shot)->lifetime = 10;
     world->step(.03);
-    const double portion = pvp ? 30 : 45;
-    for (unsigned index = 1; index <= 2; ++index)
+    for (unsigned index = 1; index <= 2; ++index) {
+      const double portion = hel ? (index == 1 ? 0 : 90) : pvp ? 30 : 45;
       check(near(health[index - 1] - world->profile(player(*world, index).body)->health, portion),
-            pvp ? "PvP squad Relic wearers connect with an allied Soldier Termite"
-                : "Eternal Relic grants its connection to a nearby ordinary flower");
+            hel ? "Hel squad members remain enemies and never share Relic damage"
+                : pvp ? "Rift squad Relic wearers connect with an allied Soldier Termite"
+                      : "Eternal Relic grants its connection to a nearby ordinary flower");
+    }
     check(near(health[2], world->profile(player(*world, 3).body)->health),
           "a flower outside the aura does not acquire a transitive connection");
     if (pvp) {
-      check(near(world->profile(ally)->health, 970), "PvP squad termite receives one share");
+      check(near(world->profile(ally)->health, hel ? 1000 : 970),
+            "only Rift grants a squad member's termite a share of player damage");
       check(near(world->profile(enemy)->health, 1000), "enemy-owned termites never share PvP damage");
     }
   }

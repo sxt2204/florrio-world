@@ -28,8 +28,8 @@
   "counts": {
     "explicit": 37,
     "unreachable": 60,
-    "registered": 15,
-    "knownBoundaryExplicit": 14,
+    "registered": 16,
+    "knownBoundaryExplicit": 13,
     "knownBoundaryDefault": 1,
     "opaqueExplicit": 8
   },
@@ -914,13 +914,13 @@
     },
     {
       "id": 83,
-      "name": null,
-      "status": "known-boundary",
+      "name": "snap_transform",
+      "status": "implemented",
       "route": "explicit",
       "payload": [
-        "u32le"
+        "I"
       ],
-      "locallyEmitted": false,
+      "locallyEmitted": true,
       "previousId": 84,
       "previousMatch": "Direct current-build read instructions and original current-build execution; old build is navigation context only.",
       "source": {
@@ -933,13 +933,29 @@
         "label": 12,
         "sha256": "fec45feff2280c3d8c939c07fe81754a536224ba69adc187dbbc8c77e3a3ea99"
       },
-      "payloadObservation": "One typed entity handle with ROTR17 decode and original transform cache consumer.",
-      "decoderPolicy": "Not registered in serverPayloads; retain opaque tail and stop. Boundary evidence does not enable business decoding.",
-      "businessMeaning": "unresolved",
+      "payloadObservation": "One typed entity handle resolves its current native generation. f2547 consumes pending coordinates/angle and sets interpolation starts at offsets64/96/128 to targets72/104/136.",
+      "decoderPolicy": "Registered writer for this build; embed after the entity position records in the same snapshot.",
+      "businessMeaning": "Immediately snap the existing entity transform to its latest position and angle.",
       "runtimeSamples": [
         "boundarySamples[12]",
         "boundarySamples[13]"
-      ]
+      ],
+      "semanticEvidence": {
+        "runtime": "docs/protocol/npc-runtime-52618cae.json",
+        "sample": "hel-beetle-native-instant-teleport",
+        "functions": {
+          "ordinaryUpdate": 1251,
+          "snap": 2547,
+          "interpolatedPosition": 2548
+        },
+        "verified": [
+          "ordinary transform reaches its midpoint at60ms of120ms interpolation",
+          "command83 snaps an active interpolation immediately",
+          "command83 consumes pending landing coordinates immediately",
+          "position remains at landing60ms later",
+          "stale entity generations do not snap the current entity"
+        ]
+      }
     },
     {
       "id": 88,

@@ -57,6 +57,24 @@ bool reward_ready(const std::shared_future<T>& pending, const CallbackTimer& tim
 }
 }  // namespace
 
+Sessions::~Sessions() {
+  if (router_) router_->set_mark_handler({});
+}
+
+void Sessions::configure_marks() {
+  if (!router_) return;
+  router_->set_mark_handler([this](core::AccountId account, double until) {
+    const auto identity = known_accounts_.find(account);
+    if (identity == known_accounts_.end()) return false;
+    try {
+      rewards_.mark_in_hel(identity->second, until);
+      return true;
+    } catch (const std::exception&) {
+      return false;
+    }
+  }, clock_);
+}
+
 bool Sessions::commit_checkpoint(core::AccountId account,
                                  const world::CheckpointProgress& progress) {
   const auto identity = known_accounts_.find(account);

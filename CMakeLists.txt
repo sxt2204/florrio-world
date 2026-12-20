@@ -198,6 +198,13 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_catalog COMMAND world_catalog_test)
 
+  add_executable(world_mark_test tests/native/mark_test.cpp)
+  target_link_libraries(world_mark_test PRIVATE world_core)
+  target_compile_definitions(
+    world_mark_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_mark COMMAND world_mark_test)
+
   add_executable(world_runtime_info_test tests/native/runtime_info_test.cpp)
   target_link_libraries(world_runtime_info_test PRIVATE world_server)
   add_test(NAME world_runtime_info COMMAND world_runtime_info_test)
@@ -216,8 +223,29 @@ if(BUILD_TESTING)
   add_executable(world_npc_wire_test tests/native/npc_wire_test.cpp)
   target_link_libraries(world_npc_wire_test PRIVATE world_core)
   add_test(NAME world_npc_wire COMMAND world_npc_wire_test)
+
+  add_executable(world_plinko_wire_test tests/native/plinko_wire_test.cpp)
+  target_link_libraries(world_plinko_wire_test PRIVATE world_core)
+  add_test(NAME world_plinko_wire COMMAND world_plinko_wire_test)
+
+  add_executable(world_plinko_store_test tests/native/plinko_store_test.cpp)
+  target_link_libraries(world_plinko_store_test PRIVATE world_server)
+  add_test(NAME world_plinko_store COMMAND world_plinko_store_test)
+
+  add_executable(world_plinko_session_test tests/native/plinko_session_test.cpp)
+  target_link_libraries(world_plinko_session_test PRIVATE world_server)
+  target_compile_definitions(
+    world_plinko_session_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_plinko_session COMMAND world_plinko_session_test)
   find_program(WORLD_NODE_EXECUTABLE node)
   if(WORLD_NODE_EXECUTABLE)
+    add_test(
+      NAME world_plinko_native_protocol
+      COMMAND "${WORLD_NODE_EXECUTABLE}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/tools/client/plinko-protocol-probe.mjs"
+              $<TARGET_FILE:world_plinko_wire_test>
+    )
     add_test(
       NAME world_npc_native_protocol
       COMMAND "${WORLD_NODE_EXECUTABLE}"
@@ -297,6 +325,9 @@ if(BUILD_TESTING)
     world_social_rewards_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
   )
   add_test(NAME world_social_rewards COMMAND world_social_rewards_test)
+  # The capacity fixture fills 819,200 entity slots; avoid memory contention
+  # with other whole-world tests while keeping its normal timeout.
+  set_tests_properties(world_social_rewards PROPERTIES RUN_SERIAL TRUE)
   set_tests_properties(world_social_rewards PROPERTIES TIMEOUT 60)
 
   add_executable(world_passkey_test tests/native/passkey_test.cpp)
@@ -421,6 +452,31 @@ if(BUILD_TESTING)
   )
   add_test(NAME world_sewers_behavior COMMAND world_sewers_behavior_test)
 
+  add_executable(world_hel_behavior_test tests/native/hel_behavior_test.cpp)
+  target_link_libraries(world_hel_behavior_test PRIVATE world_core)
+  target_compile_definitions(
+    world_hel_behavior_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_hel_behavior COMMAND world_hel_behavior_test)
+
+  add_executable(world_hel_pvp_test tests/native/hel_pvp_test.cpp)
+  target_link_libraries(world_hel_pvp_test PRIVATE world_core)
+  target_compile_definitions(
+    world_hel_pvp_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME world_hel_pvp COMMAND world_hel_pvp_test)
+
+  add_executable(world_hel_scoreboard_test tests/native/hel_scoreboard_test.cpp)
+  target_link_libraries(world_hel_scoreboard_test PRIVATE world_server)
+  target_compile_definitions(world_hel_scoreboard_test PRIVATE WORLD_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME world_hel_scoreboard COMMAND world_hel_scoreboard_test)
+  if(WORLD_NODE_EXECUTABLE)
+    add_test(NAME world_hel_scoreboard_native_protocol
+      COMMAND "${WORLD_NODE_EXECUTABLE}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/tools/client/hel-scoreboard-probe.mjs"
+              $<TARGET_FILE:world_hel_scoreboard_test>)
+  endif()
+
   add_executable(world_factory_behavior_test tests/native/factory_behavior_test.cpp)
   target_link_libraries(world_factory_behavior_test PRIVATE world_core)
   target_compile_definitions(
@@ -437,7 +493,7 @@ if(BUILD_TESTING)
     add_test(NAME world_pyramid_${pyramid_case} COMMAND world_pyramid_${pyramid_case}_test)
   endforeach()
 
-  foreach(world_case IN ITEMS continuity transfer route_session spatial_constraints parallel)
+  foreach(world_case IN ITEMS continuity transfer route_session hel_route spatial_constraints parallel)
     add_executable(world_${world_case}_test tests/native/world_${world_case}_test.cpp)
     target_link_libraries(world_${world_case}_test PRIVATE world_server)
     target_compile_definitions(

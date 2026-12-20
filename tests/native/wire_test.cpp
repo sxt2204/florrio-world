@@ -779,8 +779,11 @@ void updated_identity_layout() {
               body.varuint() == ((protocol::profile::bonus_streak -
                                  protocol::profile::bonus_activated_at) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.varuint() == 0 &&
-              body.varuint() == ((protocol::profile::crystal_energy -
+              body.varuint() == ((protocol::profile::hel_until -
                                  protocol::profile::bonus_streak) ^ protocol::tags::xor_mask) &&
+              body.varuint() == 1 && body.u8() == 0 &&
+              body.varuint() == ((protocol::profile::crystal_energy -
+                                 protocol::profile::hel_until) ^ protocol::tags::xor_mask) &&
               body.varuint() == 1 && body.u8() == 0 &&
               body.varuint() == protocol::tags::end && body.empty(),
           "Profile extensions moved after the Passkey flag");

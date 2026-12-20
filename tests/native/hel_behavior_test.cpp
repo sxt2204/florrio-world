@@ -1,0 +1,425 @@
+#include "world/world_catalog.hpp"
+#include "world/world_instance.hpp"
+#include "wire/combat_projection.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace core = florr::core;
+namespace sim = florr::sim;
+namespace w = florr::world;
+namespace {
+int failures{};
+void check(bool condition, const std::string& message) {
+  if (!condition) { ++failures; std::cerr << "FAIL: " << message << '\n'; }
+}
+bool near(double a, double b, double tolerance = 1e-6) { return std::abs(a - b) <= tolerance; }
+const sim::PlayerRecord& player(const w::WorldInstance& world) {
+  return *world.players().find_account(core::AccountId(1));
+}
+std::shared_ptr<const w::WorldCatalog> catalog() {
+  static const auto value = std::make_shared<const w::WorldCatalog>(
+      w::WorldCatalog::load(std::string(WORLD_SOURCE_ROOT) + "/data/catalog/catalog.json"));
+  return value;
+}
+std::unique_ptr<w::WorldInstance> make_world(
+    w::Loadout loadout = {}, std::shared_ptr<const w::WorldCatalog> content = catalog()) {
+  auto map = w::GardenMap::load_from_text(R"({
+    "schema":"world.compiled-map/1","mapId":"hel","source":{"sha256":"test"},
+    "grid":{"width":200,"height":200,"tileWidth":64},
+    "bounds":{"minX":0,"minY":0,"maxX":12800,"maxY":12800},
+    "playableRegion":{"minX":0,"minY":0,"maxX":12800,"maxY":12800},
+    "spawn":[6000,6000],"collision":[],"spawnAreas":[],"checkpoints":[],"warps":[],
+    "respawnAreas":[{"x":5900,"y":5900,"width":200,"height":200,"center":[6000,6000]}]
+  })");
+  auto world = std::make_unique<w::WorldInstance>(core::WorldInstanceId(94), std::move(map), 17,
+                                                 content);
+  world->enqueue_loadout(core::AccountId(1), loadout);
+  world->enqueue_level(core::AccountId(1), 55);
+  world->enqueue_join(core::AccountId(1), core::ConnectionId(1));
+  world->enqueue_fixture("empty");
+  world->step(.05);
+  world->profile(player(*world).body)->status.invulnerable_until = 1e9;
+  return world;
+}
+void until(w::WorldInstance& world, double time) {
+  while (world.elapsed() + 1e-9 < time) world.step(std::min(.05, time - world.elapsed()));
+}
+std::vector<w::WorldEntityView> effects(const w::WorldInstance& world, std::uint8_t type) {
+  std::vector<w::WorldEntityView> result;
+  for (const auto& value : world.visible_entities()) {
+    if (value.native_projectile_type == type) result.push_back(value);
+  }
+  return result;
+}
+std::vector<w::WorldEntityView> owned_petals(const w::WorldInstance& world, core::EntityId owner) {
+  std::vector<w::WorldEntityView> result;
+  for (const auto& value : world.visible_entities()) {
+    if (value.kind == w::EntityKind::petal && value.projectile_source == owner) result.push_back(value);
+  }
+  return result;
+}
+void beetle_warning_and_fixed_destination() {
+  auto world = make_world();
+  const auto flower = player(*world).body;
+  const auto beetle = world->spawn_mob_from_catalog(w::Mob::beetle_hel, w::Rarity::common,
+                                                   {6500, 6000});
+  world->profile(beetle)->damage = 0;
+  for (int tick = 0; tick < 100 && effects(*world, 10).empty(); ++tick) {
+    // Keep the approach observable without letting contact move the flower.
+    world->bodies().find(beetle)->position = {6500, 6000};
+    world->step(.05);
+  }
+  const auto warnings = effects(*world, 10);
+  check(warnings.size() == 1, "Hel Beetle creates one native pentagram before teleporting");
+  if (warnings.empty()) return;
+  const auto warning = warnings.front();
+  check(warning.projectile_source == beetle && !warning.projectile_attached &&
+            near(warning.radius, world->profile(beetle)->radius),
+        "pentagram uses native type10, Beetle owner and Beetle radius");
+  const double started = world->elapsed();
+  world->bodies().find(flower)->position = {10000, 10000};
+  until(*world, started + 1.1);
+  check(world->profile(warning.id) &&
+            (world->bodies().find(warning.id)->position - warning.position).length() < 1e-6,
+        "the warned destination stays fixed after the victim changes direction");
+  until(*world, started + 1.2);
+  world->bodies().find(beetle)->position = warning.position + core::Vec2{1600, 0};
+  world->bodies().find(flower)->position = warning.position + core::Vec2{800, 0};
+  world->profile(flower)->status.invulnerable_until = 0;
+  const auto flower_health = world->profile(flower)->health;
+  world->profile(beetle)->damage = 30;
+  world->profile(beetle)->knockback = {6000, 0};
+  until(*world, started + 1.25);
+  check(!world->profile(warning.id), "native pentagram retires at the end of its 1.25-second windup");
+  check((world->bodies().find(beetle)->position - warning.position).length() < 1e-6,
+        "Beetle lands exactly on its warning without steering during the jump tick");
+  check(near(world->profile(flower)->health, flower_health),
+        "Beetle teleport never damages a flower between its source and destination");
+  check(world->profile(beetle)->previous_position == warning.position &&
+            world->profile(beetle)->knockback.squared_length() == 0 &&
+            world->profile(beetle)->knockback_displacement.squared_length() == 0,
+        "teleport clears old recoil and travel before contact velocity recovery");
+  check(world->view(beetle)->teleport_revision == 1,
+        "teleport publishes a durable revision for native interpolation snapping");
+  const auto teleported = std::ranges::find_if(world->events(), [&](const auto& event) {
+    return event.type == "mob-teleport" && event.entity == beetle &&
+           (event.position - warning.position).length() < 1e-6;
+  });
+  check(teleported != world->events().end(), "Beetle lands at its warned point after losing the target");
+  world->step(.05);
+  const auto resumed_travel = (world->bodies().find(beetle)->position - warning.position).length();
+  check(resumed_travel > 0 && resumed_travel <= 18.1,
+        "ordinary Beetle movement resumes on the next tick without teleport velocity");
+  check(!florr::wire::mob_projectile_appearance_delta(1, 10, 2).empty(),
+        "native wire accepts the recorded pentagram renderer");
+}
+void wasp_physical_five_shot_fan() {
+  auto world = make_world();
+  const auto wasp = world->spawn_mob_from_catalog(w::Mob::wasp_hel, w::Rarity::common,
+                                                 {6500, 6000});
+  world->step(.01);
+  auto shots = effects(*world, 9);
+  check(shots.size() == 5, "Hel Wasp mounts five physical native type9 tooth missiles");
+  for (const auto& shot : shots) {
+    const auto* value = world->profile(shot.id);
+    check(shot.projectile_attached && shot.projectile_source == wasp && near(shot.radius, 4) &&
+              near(shot.health, 2.5) && near(value->damage, 5),
+          "each tooth missile has recorded radius and already-halved catalog health/damage");
+  }
+  until(*world, .8);
+  shots = effects(*world, 9);
+  const auto count = std::ranges::count_if(shots, [](const auto& shot) { return !shot.projectile_attached; });
+  check(count == 5, "a Hel Wasp volley detaches all five mounted missiles");
+  for (const auto& shot : shots) {
+    if (shot.projectile_attached) continue;
+    const auto* value = world->profile(shot.id);
+    const auto aim = core::normalized_or(core::Vec2{6000, 6000} - shot.position, {-1, 0}, 1e-9);
+    check(value->velocity.dot(aim) > 450 && near(value->velocity.length(), 600, .1) &&
+              value->projectile_curve_amplitude == 0 && near(value->damage, 5),
+          "the recorded shotgun fan travels forward and straight at600 without double-halving damage");
+  }
+  check(!florr::wire::mob_projectile_appearance_delta(1, 9, 2, true).empty(),
+        "native wire accepts attached Hel Wasp missiles");
+}
+void spider_immunity_poison_and_spin() {
+  auto world = make_world();
+  const auto spider = world->spawn_mob_from_catalog(w::Mob::spider_hel, w::Rarity::common,
+                                                   {6400, 6000});
+  const auto* value = world->profile(spider);
+  check(near(value->poison_on_hit, 30) && near(value->poison_seconds, 8.0 / 3, 1e-5),
+        "Hel Spider contact poison preserves exported80 total at30 per second");
+  const auto web = world->spawn_entity(w::EntityKind::petal, "Electric Web fixture", {6400, 6000},
+                                        800, 1, player(*world).account, player(*world).life);
+  auto* web_profile = world->profile(web);
+  web_profile->petal = w::Petal::electric_web;
+  web_profile->native_web = true;
+  web_profile->effect_radius = 800;
+  web_profile->lifetime = 10;
+  web_profile->damage = 1000;
+  world->step(.05);
+  check(near(world->profile(spider)->status.web_slow_factor, 1) &&
+            near(world->profile(spider)->health, value->max_health),
+        "Hel Spider ignores both slowdown and damage from Electric Web");
+  world->erase_entity(web);
+  const auto super = world->spawn_mob_from_catalog(w::Mob::spider_hel, w::Rarity::super,
+                                                  {7500, 6000});
+  until(*world, 11);
+  bool giant{};
+  for (const auto& effect : world->visible_entities()) {
+    giant = giant || (effect.native_web && effect.projectile_source == super && effect.radius >= 500);
+  }
+  check(giant, "Super Hel Spider runs the native stationary-spin giant-Web attack");
+}
+void centipede_independent_links_and_split() {
+  auto world = make_world();
+  const auto head = world->spawn_mob_from_catalog(w::Mob::centipede_hel, w::Rarity::epic,
+                                                  {8000, 6000});
+  world->step(.01);
+  std::vector<w::WorldEntityView> links;
+  for (const auto& value : world->visible_entities()) {
+    if (value.mob == w::Mob::centipede_hel || value.mob == w::Mob::centipede_hel_body) links.push_back(value);
+  }
+  check(links.size() == 10, "ordinary Hel Centipede has ten independently damageable links");
+  std::size_t distinct{};
+  for (const auto& link : links) {
+    check(near(link.health, world->profile(head)->health), "each Hel body inherits complete per-link health");
+    if (!near(link.radius, world->profile(head)->radius)) ++distinct;
+  }
+  check(distinct > 0, "Hel Centipede samples each link's variable radius independently");
+  auto middle = std::ranges::find_if(links, [](const auto& link) { return link.segment_leader.valid(); });
+  if (middle == links.end()) return;
+  const auto dead = middle->id;
+  world->profile(dead)->health = 0;
+  world->step(.05);
+  const auto promotions = std::ranges::count_if(world->events(), [](const auto& event) {
+    return event.type == "mob-promoted";
+  });
+  check(promotions > 0, "destroying a middle link promotes its surviving tail into an independent chain");
+}
+void gambler_equipment_targets_and_corruption() {
+  for (const auto rarity : {w::Rarity::common, w::Rarity::rare, w::Rarity::mythic}) {
+    auto world = make_world();
+    const auto gambler = world->spawn_mob_from_catalog(w::Mob::gambler, rarity, {6500, 6000});
+    world->step(.01);
+    const auto petals = owned_petals(*world, gambler);
+    const auto expected = std::min(10u, 5 + w::client_rarity(rarity));
+    check(petals.size() == expected, "Gambler's physical equipment ring follows recorded5+rarity cap10");
+    std::map<w::Petal, unsigned> counts;
+    for (const auto& petal : petals) {
+      ++counts[petal.petal];
+      check(petal.rarity == rarity && world->profile(petal.id)->hostile,
+            "Gambler carries hostile same-rarity gambling petals");
+      const auto radius = petal.petal == w::Petal::clover ? 10
+                          : petal.petal == w::Petal::dice ? 14 : 13;
+      check(near(petal.radius, radius),
+            "Gambler's gambling petals retain their recorded native collider radii");
+      if (petal.petal == w::Petal::domino) {
+        check(petal.domino_tile && *petal.domino_tile < 28,
+              "Gambler Domino publishes the native tile used for its damage roll");
+        if (petal.domino_tile) {
+          unsigned second = *petal.domino_tile, first{};
+          while (second > first) second -= ++first;
+          const auto& rules = catalog()->petal(w::Petal::domino).rarities[rarity];
+          check(rules && rules->damage_range &&
+                    near(world->profile(petal.id)->damage,
+                         rules->damage_range->at(1) * first * second / 36),
+                "Gambler Domino damage matches the product of its native displayed pips");
+        }
+      }
+    }
+    check(counts[w::Petal::clover] == 1 && counts.size() == 5,
+          "Gambler carries all five recorded gambling kinds and exactly one Clover");
+  }
+  auto world = make_world();
+  const auto flower = player(*world).body;
+  const auto gambler = world->spawn_mob_from_catalog(w::Mob::gambler, w::Rarity::common,
+                                                     {6260, 6000});
+  const auto target = world->spawn_mob_from_catalog(w::Mob::wasp_hel, w::Rarity::common,
+                                                    {6460, 6000});
+  world->profile(target)->status.shock_until = 1e9;
+  const auto before = world->bodies().find(gambler)->position;
+  world->step(.05);
+  check(world->bodies().find(gambler)->position.x > before.x && (world->view(gambler)->mob_state & 1),
+        "Gambler proactively selects a nearer wild Hel mob as its target");
+  check((world->view(flower)->appearance_flags & 512u) == 0,
+        "Common through Ultra Gamblers do not apply the Super corruption aura");
+  world->erase_entity(gambler);
+  const auto super = world->spawn_mob_from_catalog(w::Mob::gambler, w::Rarity::super,
+                                                   {6300, 6000});
+  world->profile(super)->status.shock_until = 100;
+  world->step(.01);
+  check((world->view(flower)->appearance_flags & 512u) != 0,
+        "Super Gambler aura uses native corruption flower appearance while shocked");
+  world->erase_entity(super);
+  until(*world, world->elapsed() + 1.2);
+  check((world->view(flower)->appearance_flags & 512u) == 0,
+        "temporary Gambler aura corruption expires after leaving its source");
+}
+void gambler_rewards_require_player_damage() {
+  auto content = std::make_shared<w::WorldCatalog>(*catalog());
+  for (const auto kind : {w::Mob::gambler, w::Mob::beetle_hel}) {
+    auto& definition = const_cast<w::MobDefinition&>(content->mob(kind));
+    for (auto& loot : definition.drops) {
+      for (auto& row : loot.chances) {
+        row.fill(0);
+        row[0] = 1;
+      }
+    }
+  }
+  enum class Kill { gambler_body, wild_body, wild_petal };
+  for (const auto mode : {Kill::gambler_body, Kill::wild_body, Kill::wild_petal}) {
+    for (const double player_damage : {0.0, 4.99, 5.0}) {
+      auto world = make_world({}, content);
+      const auto owner = player(*world).account;
+      const auto life = player(*world).life;
+      world->bodies().find(player(*world).body)->position = {1000, 1000};
+      std::vector<w::MobDefeat> defeats;
+      world->set_mob_defeat_handler([&](const auto& defeat) {
+        defeats.push_back(defeat);
+        return true;
+      });
+      world->set_base_drop_multiplier_handler([] { return 2u; });
+      world->set_drop_multiplier_handler([](auto) { return 3u; });
+      const auto gambler = world->spawn_mob_from_catalog(
+          w::Mob::gambler, w::Rarity::common, {7000, 7000});
+      const auto other = world->spawn_mob_from_catalog(
+          w::Mob::beetle_hel, w::Rarity::common, {9000, 9000});
+      for (const auto id : {gambler, other}) {
+        auto* value = world->profile(id);
+        value->health = value->max_health = 100;
+        value->damage = value->armor = 0;
+        value->status.shock_until = 1e9;
+      }
+      world->step(.01);
+      const auto victim = mode == Kill::gambler_body ? gambler : other;
+      const auto victim_kind = world->profile(victim)->mob;
+      if (player_damage > 0) {
+        const auto shot = world->spawn_entity(w::EntityKind::projectile, "Contribution fixture",
+            world->bodies().find(victim)->position, 1, 1, owner, life);
+        world->profile(shot)->damage = player_damage;
+        world->profile(shot)->lifetime = world->elapsed() + 1;
+        world->step(.01);
+        check(near(world->profile(victim)->health, 100 - player_damage),
+              "the player contributes exactly the fixture damage before a wild mob finishes it");
+      }
+      auto attacker = mode == Kill::gambler_body ? other : gambler;
+      if (mode == Kill::wild_petal) {
+        for (const auto& petal : owned_petals(*world, gambler)) {
+          if (petal.petal == w::Petal::chip) attacker = petal.id;
+        }
+        check(attacker != gambler, "Gambler's real Chip petal must exist for the loot fixture");
+        if (attacker == gambler) continue;
+        world->bodies().find(other)->position = world->bodies().find(attacker)->position;
+      } else {
+        world->bodies().find(other)->position = world->bodies().find(gambler)->position;
+      }
+      world->profile(attacker)->damage = 1000;
+      world->step(.01);
+      check(!world->profile(victim), "wild body or Gambler petal contact must kill the fixture mob");
+      check(std::ranges::any_of(world->events(), [&](const auto& event) {
+        return event.type == "death" && event.entity == victim && event.attacker == attacker &&
+               !event.owner.valid();
+      }), "the final blow must belong to the wild mob rather than the player");
+      unsigned contributions{};
+      for (const auto& event : world->events()) {
+        if (event.type != "reward-contribution" || event.entity != victim) continue;
+        ++contributions;
+        check(event.owner == owner && near(event.value, player_damage),
+              "damage ranking must contain only the player's own applied damage");
+      }
+      check(contributions == (player_damage > 0 ? 1u : 0u),
+            "Gambler damage and wild retaliation must never add contribution entries");
+      if (player_damage < 5) {
+        check(world->drops().empty() && defeats.empty(),
+              "no player or sub-threshold player damage must not create public or private loot");
+      } else {
+        std::uint64_t quantity{};
+        for (const auto& drop : world->drops()) {
+          quantity += drop.count;
+          check(drop.owner == owner && drop.rarity == w::Rarity::common,
+                "a qualifying contributor retains private loot after a wild mob's final blow");
+        }
+        check(quantity == content->mob(victim_kind).drops.size() * 6 &&
+                  defeats.size() == 1 && defeats.front().account == owner,
+              "wild final blows preserve the ordinary loot table, base and personal multipliers");
+      }
+    }
+  }
+}
+void corruption_preserves_egg_stats() {
+  w::Loadout loadout{};
+  loadout[0] = {w::Petal::beetle_egg, w::Rarity::common};
+  auto world = make_world(loadout);
+  world->profile(player(*world).body)->status.corrupted_until = 100;
+  for (const auto& egg : world->petal_states()) world->profile(egg.entity)->health = 0;
+  world->step(.05);
+  bool summoned{};
+  for (const auto& entity : world->visible_entities()) {
+    if (entity.mob != w::Mob::beetle_hel || entity.owner != player(*world).account) continue;
+    summoned = true;
+    const auto& egg = catalog()->petal(w::Petal::beetle_egg).rarities[w::Rarity::common];
+    check(near(world->profile(entity.id)->max_health, w::rarity_attribute(egg, "mob_health", 0)) &&
+              near(world->profile(entity.id)->damage, w::rarity_attribute(egg, "mob_damage", 0)),
+          "corrupted egg summons gain Hel teleportation while retaining exported egg health/damage");
+  }
+  check(summoned, "corrupted Beetle Egg materializes a friendly Hel Beetle");
+
+  auto converted_world = make_world(loadout);
+  for (const auto& egg : converted_world->petal_states()) converted_world->profile(egg.entity)->health = 0;
+  converted_world->step(.05);
+  core::EntityId existing;
+  for (const auto& entity : converted_world->visible_entities()) {
+    if (entity.mob == w::Mob::beetle && entity.owner == player(*converted_world).account) {
+      existing = entity.id;
+      break;
+    }
+  }
+  check(existing.valid(), "ordinary Beetle Egg first creates a normal friendly Beetle");
+  if (!existing.valid()) return;
+  converted_world->bodies().find(existing)->position = {10000, 10000};
+  const auto before = *converted_world->profile(existing);
+  const auto gambler = converted_world->spawn_mob_from_catalog(
+      w::Mob::gambler, w::Rarity::super, {6300, 6000});
+  converted_world->profile(gambler)->status.shock_until = 100;
+  converted_world->step(.01);
+  const auto* converted = converted_world->profile(existing);
+  check(converted && converted->mob == w::Mob::beetle_hel &&
+            near(converted->health, before.health) && near(converted->max_health, before.max_health) &&
+            near(converted->damage, before.damage) && near(converted->radius, before.radius),
+        "a shocked Gambler's aura converts an existing owned Beetle in the same tick without rerolling stats");
+}
+void corruption_disables_bandage() {
+  for (const bool corrupted : {false, true}) {
+    w::Loadout loadout{};
+    loadout[0] = {w::Petal::bandage, w::Rarity::common};
+    auto world = make_world(loadout);
+    auto* flower = world->profile(player(*world).body);
+    flower->status.invulnerable_until = 0;
+    flower->status.corrupted_until = corrupted ? 100 : 0;
+    const auto attacker = world->spawn_mob(w::Mob::beetle, {6000, 6000}, 40, 1e9);
+    auto* hostile = world->profile(attacker);
+    hostile->damage = 1e9;
+    hostile->status.shock_until = 100;
+    world->step(.01);
+    check((player(*world).phase == sim::PlayerPhase::dead) == corrupted,
+          "Corruption prevents Bandage's fatal-damage Undead while an ordinary flower keeps it");
+  }
+}
+}  // namespace
+int main() {
+  beetle_warning_and_fixed_destination();
+  wasp_physical_five_shot_fan();
+  spider_immunity_poison_and_spin();
+  centipede_independent_links_and_split();
+  gambler_equipment_targets_and_corruption();
+  gambler_rewards_require_player_damage();
+  corruption_preserves_egg_stats();
+  corruption_disables_bandage();
+  return failures ? 1 : 0;
+}

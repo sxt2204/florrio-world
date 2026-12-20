@@ -346,6 +346,10 @@ constexpr const char* migrations[] = {
     "type INTEGER NOT NULL CHECK(type BETWEEN 1 AND 118),"
     "rarity INTEGER NOT NULL CHECK(rarity BETWEEN 4 AND 7),"
     "discount INTEGER NOT NULL CHECK(discount BETWEEN 0 AND 3),PRIMARY KEY(account,slot));",
+    // Version 35: Mark confinement continues through reconnects and host restarts.
+    "CREATE TABLE hel_confinement("
+    "account TEXT PRIMARY KEY REFERENCES profiles(account),"
+    "until REAL NOT NULL CHECK(until>=0));",
 };
 constexpr int latest_schema = static_cast<int>(std::size(migrations));
 

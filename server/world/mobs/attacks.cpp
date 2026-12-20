@@ -90,7 +90,8 @@ void WorldInstance::update_mob_attack(core::EntityId entity, EntityProfile& mob,
                    origin,    life,   target_id, target_position, target_velocity, distance,
                    has_target};
   if (attack.shooter_special()) return;
-  const bool spider_special = mob.mob == Mob::spider || mob.mob == Mob::spider_mecha;
+  const bool spider_special = mob.mob == Mob::spider || mob.mob == Mob::spider_mecha ||
+                              mob.mob == Mob::spider_hel;
   if (mob.rarity >= Rarity::super && spider_special) {
     if (has_target && brain.special_until <= 0 && elapsed_ >= brain.special_cooldown) {
       brain.special_started = elapsed_ + value.mechanic("specialWindupSeconds", 0.3);
@@ -390,15 +391,18 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
   if (ability_value.count <= 1 && ability.kind == MobAbilityKind::shotgun_missile) {
     ability_value.count = 5;
   }
-  const bool mounted = rear_shooter || mob.mob == Mob::scorpion;
-  if (mounted && !world.profile(brain.mounted_projectile)) {
+  const bool hel_wasp = mob.mob == Mob::wasp_hel;
+  const bool mounted = rear_shooter || hel_wasp || mob.mob == Mob::scorpion;
+  if (mounted && (hel_wasp ? std::ranges::none_of(brain.shotgun_projectiles,
+                                  [&](auto shot) { return world.profile(shot) != nullptr; })
+                          : !world.profile(brain.mounted_projectile))) {
     brain.shot_release_at = 0;
     return;
   }
   if (mounted) {
     world.store_.find(entity)->facing = rear_shooter ? aim * -1 : aim;
   }
-  const double windup = mounted ? behavior.mechanic("missileWindupSeconds", 0.3) : 0;
+  const double windup = mounted ? behavior.mechanic("missileWindupSeconds", hel_wasp ? 0 : .3) : 0;
   if (!winding_up && windup > 0) {
     brain.shot_direction = aim;
     brain.shot_release_at = world.elapsed_ + windup;
@@ -411,6 +415,10 @@ void WorldInstance::MobAttack::fire_missiles(const MobAbility& ability, double r
                              mounted ? brain.mounted_projectile : core::EntityId{});
   brain.shot_release_at = 0;
   if (mounted) {
+    if (hel_wasp) {
+      brain.shotgun_projectiles.fill({});
+      brain.shotgun_ready.fill(world.elapsed_ + behavior.mechanic("missileReloadDelay", .55));
+    }
     brain.mounted_projectile = {};
     brain.mounted_projectile_ready = world.elapsed_ + behavior.mechanic("missileReloadDelay", 0.55);
     ++brain.fired_projectiles;
@@ -594,7 +602,7 @@ void WorldInstance::MobAttack::web_trail(const MobAbility& ability) {
   if (mob.mob == Mob::spider_mecha && !brain.aggro) {
     return;
   }
-  if (mob.mob == Mob::spider) {
+  if (mob.mob == Mob::spider || mob.mob == Mob::spider_hel) {
     if (!brain.aggro) {
       brain.spider_weaving = false;
       return;
@@ -607,11 +615,13 @@ void WorldInstance::MobAttack::web_trail(const MobAbility& ability) {
   if (world.elapsed_ < brain.trail_timer) {
     return;
   }
-  if (mob.mob != Mob::spider && brain.movement_velocity.squared_length() < 1) {
+  if (mob.mob != Mob::spider && mob.mob != Mob::spider_hel &&
+      brain.movement_velocity.squared_length() < 1) {
     return;
   }
   const Petal kind = ability.kind == MobAbilityKind::web_trail ? Petal::web : Petal::electric_web;
-  const bool spider = mob.mob == Mob::spider || mob.mob == Mob::spider_mecha;
+  const bool spider = mob.mob == Mob::spider || mob.mob == Mob::spider_mecha ||
+                      mob.mob == Mob::spider_hel;
   const double radius = ability.radius > 0 ? ability.radius
                         : spider           ? mob.radius * behavior.mechanic("webRadiusScale", 0.7)
                                            : 60;

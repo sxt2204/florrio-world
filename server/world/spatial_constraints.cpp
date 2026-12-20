@@ -267,6 +267,8 @@ void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
     // Glass still participates in swept damage contacts, but its shard passes
     // through bodies without receiving impulses or projecting out of them.
     if (value.kind == EntityKind::petal && value.petal == Petal::glass) continue;
+    // The native pentagram is a fixed destination preview, without a hitbox.
+    if (value.native_projectile_type == 10) continue;
     const bool body_solid = solid(value);
     if (!body_solid && !(value.kind == EntityKind::petal && (value.orbit || value.web_flight)) &&
         !(value.kind == EntityKind::projectile && value.lifetime > 0 &&
@@ -300,9 +302,7 @@ void WorldInstance::resolve_body_collisions(double dt, const TickTasks& tasks) {
             ? value.orbit_velocity * 1000 : value.velocity;
     // Corruption remains active even while its equipped slot is disabled.
     const bool ordinary_flower = value.kind == EntityKind::player &&
-        std::ranges::none_of(petal_slots_, [&](const auto& slot) {
-          return slot.owner_life == body->life && slot.kind == Petal::corruption;
-        });
+                                 (flower_appearance(body->life) & 512u) == 0;
     body_by_slot[id.slot] = bodies.size() + 1;
     bodies.push_back({body, &value, velocity, !fixed, underground, ordinary_flower});
   }
@@ -538,10 +538,15 @@ std::uint32_t WorldInstance::flower_appearance(core::LifeId life) const {
     return flower ? flower->death_appearance_flags : 0;
   }
   std::uint32_t flags = flower && flower->status.undead_until > 0 ? 32768 : 0;
+  if (flower && flower->status.corrupted_until > elapsed_) flags |= 512;
   // Frozen f874 -> f633 uses component 1 +12, independently of the loadout
   // descriptors. f633's factories identify these masks (e.g. 4 -> type 17,
   // 16 -> type 43, 16384 -> type 100). See combat-projection.md.
-  for (const auto& slot : petal_slots_) {
+  for (const auto index : petal_indices(life)) {
+    const auto& slot = petal_slots_[index];
+    // Corruption remains active when shortcuts or a disabled slot suppress
+    // ordinary petal abilities.
+    if (slot.owner_life == life && slot.kind == Petal::corruption) flags |= 512;
     if (slot.owner_life != life || !petal_enabled(slot) || petals_disabled(life, slot.kind)) {
       continue;
     }

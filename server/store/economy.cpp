@@ -5,6 +5,7 @@
 #include "store/sqlite.hpp"
 #include "core/level_stats.hpp"
 #include "core/npc_rules.hpp"
+#include "core/plinko.hpp"
 #include "core/rng.hpp"
 
 #include <algorithm>
@@ -847,6 +848,32 @@ EconomyResult Guests::craft(const std::string& token, const std::string& key, st
         "ON CONFLICT(account,type,rarity) DO UPDATE SET count=count+excluded.count",
         token, type, rarity + 1, result.produced);
   }
+  return write.commit(result);
+}
+
+EconomyResult Guests::plinko(const std::string& token, const std::string& key, std::uint32_t roll,
+                             std::uint32_t type, int rarity,
+                             const std::function<std::uint32_t()>& next_path) {
+  if (!bounded_text(key, 256) || type != 75 || rarity < 0 || rarity > 7 || !next_path)
+    return rejected("invalid-plinko");
+  const auto fingerprint = "plinko/1:" + std::to_string(roll) + ":" +
+                           std::to_string(type) + ":" + std::to_string(rarity);
+  std::lock_guard lock(mutex_);
+  EconomyOperation write{Transaction(db_), *operations_, token, key, fingerprint};
+  if (const auto replay = write.replay()) return *replay;
+  if (!has_profile(db_, token)) return rejected("unknown-account");
+  if (free_materials(db_, token, type, rarity) < 1) return rejected("insufficient-materials");
+  const auto path = next_path();
+  if (path > 65535) return rejected("invalid-plinko-path");
+  const auto payout = core::plinko_multiplier(static_cast<std::uint16_t>(path));
+  const auto balance = owned(db_, token, type, rarity) - 1 + payout;
+  if (balance > std::numeric_limits<std::uint32_t>::max()) return rejected("inventory-overflow");
+  set_balance(db_, token, type, rarity, balance);
+  EconomyResult result;
+  result.success = true;  // A zero-payout bucket is still an accepted roll.
+  result.consumed = 1;
+  result.produced = payout;
+  result.plinko_path = static_cast<std::uint16_t>(path);
   return write.commit(result);
 }
 

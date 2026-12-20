@@ -13,8 +13,8 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
   struct Source {
     const sim::Body* body;
     EntityProfile* profile;
-    bool orbiting_petal, mob_cog, ground_pollen, ground_honey, ground_uranium;
-    bool projectile, summon_projectile, petal_projectile, player, summon;
+    bool orbiting_petal, mob_cog, gambler_petal, ground_pollen, ground_honey, ground_uranium;
+    bool projectile, summon_projectile, petal_projectile, player, summon, gambler_body;
   };
   std::vector<Source> sources;
   std::vector<core::EntityId> spent_projectiles;
@@ -25,6 +25,7 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
 
   for (auto& [entity, value] : profiles_) {
     auto* first_profile = &value;
+    if (first_profile->native_projectile_type == 10) continue;
     const bool orbiting_petal = first_profile->kind == EntityKind::petal &&
                                 (first_profile->orbit || first_profile->web_flight);
     const auto* petal_source = orbiting_petal ? profile(first_profile->projectile_source) : nullptr;
@@ -33,6 +34,8 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
     }
     const bool mob_cog = orbiting_petal && first_profile->petal == Petal::cog && petal_source &&
                          petal_source->mob == Mob::mecha_flower;
+    const bool gambler_petal = orbiting_petal && petal_source &&
+                              petal_source->mob == Mob::gambler;
     const bool ground_pollen = first_profile->kind == EntityKind::petal && !first_profile->orbit &&
                                first_profile->petal == Petal::pollen &&
                                first_profile->lifetime > elapsed_;
@@ -60,8 +63,10 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
          first_profile->petal == Petal::blueberries);
     const bool player = first_profile->kind == EntityKind::player;
     const bool summon = first_profile->kind == EntityKind::mob && is_friendly_body(*first_profile);
+    const bool gambler_body = first_profile->kind == EntityKind::mob &&
+                              first_profile->mob == Mob::gambler;
     if (!orbiting_petal && !ground_pollen && !ground_honey && !ground_uranium && !projectile &&
-        !player && !summon) {
+        !player && !summon && !gambler_body) {
       continue;
     }
     const auto* first = store_.find(entity);
@@ -85,9 +90,9 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
         mob_underground(entity)) {
       continue;
     }
-    sources.push_back({first, first_profile, orbiting_petal, mob_cog, ground_pollen, ground_honey,
+    sources.push_back({first, first_profile, orbiting_petal, mob_cog, gambler_petal, ground_pollen, ground_honey,
                        ground_uranium, projectile, summon_projectile, petal_projectile, player,
-                       summon});
+                       summon, gambler_body});
   }
 
   const auto detect = [&](std::size_t i, auto& pool) {
@@ -126,10 +131,37 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
     }
   };
 
+  const auto attack_damage = [&](const EntityProfile& value, bool orbiting) {
+    double damage = value.damage;
+    if (orbiting) {
+      damage *= petal_behavior(value.petal).param("damageMultiplier", 1);
+    }
+    if (value.petal == Petal::triangle) {
+      if (const auto* rules = definition_for_rarity(Petal::triangle, value.rarity)) {
+        const auto boost_rarity = static_cast<std::uint32_t>(rarity_attribute(
+            rules, "triangle_boost_rarity_index", client_rarity(value.rarity)));
+        int count = 0;
+        for (const auto& slot : petal_slots_) {
+          if (slot.owner_life == value.owner_life && petal_enabled(slot) &&
+              slot.kind == Petal::triangle && slot.copy_index == 0 &&
+              client_rarity(slot.rarity) == boost_rarity) {
+            ++count;
+          }
+        }
+        if (client_rarity(value.rarity) == boost_rarity) {
+          count = std::max(0, count - 1);
+        }
+        damage = rarity_attribute(rules, "triangle_base_damage", value.damage) +
+                 rarity_attribute(rules, "triangle_bonus_damage", 0) * count;
+      }
+    }
+    return damage;
+  };
+
   const auto resolve = [&](std::size_t i, std::span<const std::size_t> candidates) {
-    const auto& [first, first_profile, orbiting_petal, mob_cog, ground_pollen, ground_honey,
+    const auto& [first, first_profile, orbiting_petal, mob_cog, gambler_petal, ground_pollen, ground_honey,
                  ground_uranium, projectile, summon_projectile, petal_projectile, player,
-                 summon] = sources[i];
+                 summon, gambler_body] = sources[i];
     const auto entity = first->id;
     const bool hostile_projectile = projectile && first_profile->hostile;
     const bool durable_projectile =
@@ -139,6 +171,7 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       const auto target = second->id;
       const auto* second_profile = profile(target);
       if (!second_profile ||
+          second_profile->native_projectile_type == 10 ||
           (second_profile->mob == Mob::tomb && second_profile->health <= 0)) {
         continue;
       }
@@ -163,7 +196,30 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       const bool target_cog = second_profile->kind == EntityKind::petal &&
                               second_profile->petal == Petal::cog && second_profile->hostile &&
                               second_profile->orbit && second_profile->projectile_source.valid();
-      if (mob_cog && first_profile->hostile) {
+      const auto* target_petal_source = second_profile->orbit
+                                           ? profile(second_profile->projectile_source) : nullptr;
+      const bool target_gambler_petal = target_petal_source &&
+                                         target_petal_source->mob == Mob::gambler &&
+                                         second_profile->hostile;
+      const bool enemy_player = pvp_target(first_profile->owner, *second_profile);
+      if (gambler_body) {
+        valid_target = is_hostile_mob_body(*second_profile) &&
+                       second_profile->map_object == MapObjectKind::none &&
+                       behavior(second_profile->mob).aggro != MobAggro::npc &&
+                       behavior(second_profile->mob).aggro != MobAggro::object &&
+                       (second_profile->mob != Mob::gambler || entity < target);
+      } else if (gambler_petal) {
+        // Flowers, their petals and summons own the reciprocal exchange.
+        // The Gambler's pass covers wild bodies and other hostile petals.
+        valid_target = (is_hostile_mob_body(*second_profile) &&
+                        second_profile->map_object == MapObjectKind::none &&
+                        target != first_profile->projectile_source &&
+                        behavior(second_profile->mob).aggro != MobAggro::npc &&
+                        behavior(second_profile->mob).aggro != MobAggro::object) ||
+                       ((target_cog || target_gambler_petal) &&
+                        second_profile->projectile_source != first_profile->projectile_source &&
+                        (!target_gambler_petal || entity < target));
+      } else if (mob_cog && first_profile->hostile) {
         // Friendly bodies run the reciprocal contact below. Wild mobs have no
         // attacker pass, so the hostile Cog owns only their contact exchange.
         valid_target = second_profile->kind == EntityKind::mob && !second_profile->owner.valid() &&
@@ -177,7 +233,8 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
             first_profile->hostile
                 ? is_friendly_target_body(*second_profile)
                 : is_hostile_mob_body(*second_profile) ||
-                      (second_profile->kind == EntityKind::projectile && second_profile->hostile);
+                      (second_profile->kind == EntityKind::projectile && second_profile->hostile) ||
+                      enemy_player;
       } else if (hostile_projectile) {
         valid_target = is_friendly_target_body(*second_profile) &&
                        !(second_profile->kind == EntityKind::petal && !second_profile->orbit &&
@@ -190,19 +247,38 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
         // Mounted seeds/missiles have their own HP, just like released shots.
         // Keeping them out of the attacking-projectile pass must not exclude
         // them from ordinary flower, petal and interceptor damage.
-        valid_target = is_hostile_mob_body(*second_profile) || target_cog ||
+        valid_target = is_hostile_mob_body(*second_profile) || target_cog || target_gambler_petal ||
                        (second_profile->kind == EntityKind::projectile && second_profile->hostile &&
-                        second_profile->health > 0 && !second_profile->native_web);
-        if ((summon || summon_projectile) && second_profile->kind == EntityKind::mob) {
+                        second_profile->health > 0 && !second_profile->native_web) || enemy_player;
+        if ((summon || summon_projectile) &&
+            (second_profile->kind == EntityKind::mob ||
+             second_profile->kind == EntityKind::player)) {
           valid_target = summon_target(*first_profile, *second_profile, summon_squads);
           // Each contact already queues both sides of the damage exchange.
-          if (summon && second_profile->owner.valid() && target < entity) {
+          if (summon && !enemy_player && second_profile->owner.valid() && target < entity) {
             continue;
           }
         }
       }
       if (!valid_target) {
         continue;
+      }
+      if (enemy_player) {
+        // One source owns the reciprocal exchange. Shots precede petals, then
+        // flowers/summons; attached and passive missiles have no attacking pass.
+        const auto priority = [](const EntityProfile& value) {
+          if (value.kind == EntityKind::projectile) {
+            return value.projectile_attached || value.native_projectile_type == 8 ? 3 : 0;
+          }
+          if (value.kind == EntityKind::petal) return 1;
+          return 2;
+        };
+        const int first_priority = priority(*first_profile);
+        const int second_priority = priority(*second_profile);
+        if (first_priority > second_priority ||
+            (first_priority == second_priority && target < entity)) {
+          continue;
+        }
       }
       if (orbiting_petal && first_profile->petal == Petal::lightning &&
           second_profile->kind != EntityKind::mob && second_profile->kind != EntityKind::player) {
@@ -245,29 +321,7 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       hit.attacker = first->id;
       hit.owner = first_profile->owner;
       hit.attacker_life = source_life;
-      double damage = first_profile->damage;
-      if (orbiting_petal) {
-        damage *= petal_behavior(first_profile->petal).param("damageMultiplier", 1);
-      }
-      if (first_profile->petal == Petal::triangle) {
-        if (const auto* rules = definition_for_rarity(Petal::triangle, first_profile->rarity)) {
-          const auto boost_rarity = static_cast<std::uint32_t>(rarity_attribute(
-              rules, "triangle_boost_rarity_index", client_rarity(first_profile->rarity)));
-          int count = 0;
-          for (const auto& slot : petal_slots_) {
-            if (slot.owner_life == source_life && petal_enabled(slot) &&
-                slot.kind == Petal::triangle && slot.copy_index == 0 &&
-                client_rarity(slot.rarity) == boost_rarity) {
-              ++count;
-            }
-          }
-          if (client_rarity(first_profile->rarity) == boost_rarity) {
-            count = std::max(0, count - 1);
-          }
-          damage = rarity_attribute(rules, "triangle_base_damage", first_profile->damage) +
-                   rarity_attribute(rules, "triangle_bonus_damage", 0) * count;
-        }
-      }
+      const double damage = attack_damage(*first_profile, orbiting_petal);
       // Petal-Attraction-2 slot durability supports ten exchanges per contact
       // tick (Corn 145800 HP versus Dummy 810 damage); the current Multihitting
       // wiki also states the ten-hit limit. See petal-attraction2.md.
@@ -276,6 +330,7 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       const bool multihit = (orbiting_petal || petal_projectile) &&
                             first_profile->petal != Petal::glass &&
                             (second_profile->kind == EntityKind::mob ||
+                             (enemy_player && second_profile->kind != EntityKind::projectile) ||
                              second_profile->native_projectile_type == 8);
       const bool target_projectile = second_profile->kind == EntityKind::projectile &&
                                      second_profile->native_projectile_type != 0;
@@ -321,9 +376,14 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
           hit.poison_seconds = talents.body_poison_seconds;
         }
       }
-      if (!multihit && first_profile->petal == Petal::dice && first_profile->owner_life.valid()) {
-        const double chance =
-            std::clamp(0.05 + 0.04 * player_stats(first_profile->owner_life).luck, 0.0, 1.0);
+      if ((!multihit || gambler_petal) && first_profile->petal == Petal::dice &&
+          first_profile->owner_life.valid()) {
+        double luck = player_stats(first_profile->owner_life).luck;
+        if (gambler_petal) {
+          luck = rarity_attribute(definition_for_rarity(Petal::clover, first_profile->rarity),
+                                  "luck", 0);
+        }
+        const double chance = std::clamp(0.05 + 0.04 * luck, 0.0, 1.0);
         if (rng_.unit(core::RngStream::effects) < chance) {
           hit.amount *= 35;
           record("dice-critical", first->id, first->life, first->position, -hit.amount, "luck");
@@ -336,6 +396,7 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
       DamageEvent retaliation;
       if (!projectile || durable_projectile) {
         if (durable_projectile || second_profile->kind == EntityKind::mob || target_cog ||
+            target_gambler_petal || enemy_player ||
             target_projectile ||
             (ground_pollen && second_profile->damage > 0)) {
           retaliation.target = first->id;
@@ -343,23 +404,35 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
           retaliation.owner = second_profile->owner;
           retaliation.attacker_life =
               second_profile->owner_life.valid() ? second_profile->owner_life : second->life;
+          const double retaliation_damage =
+              enemy_player ? attack_damage(*second_profile,
+                                           second_profile->kind == EntityKind::petal &&
+                                               (second_profile->orbit || second_profile->web_flight))
+                           : second_profile->damage;
           retaliation.amount = durability_exchange
-                                   ? -second_profile->damage
-                                   : -contact_damage(*second_profile, second_profile->damage);
+                                   ? -retaliation_damage
+                                   : -contact_damage(*second_profile, retaliation_damage);
           if (first_profile->petal == Petal::privet) {
             retaliation.amount = -std::max(first_profile->max_health, -retaliation.amount);
           }
           retaliation.kind =
-              second_profile->mob == Mob::jellyfish || second_profile->mob == Mob::spider_mecha
+              second_profile->mob == Mob::jellyfish || second_profile->mob == Mob::spider_mecha ||
+                      second_profile->petal == Petal::blueberries ||
+                      (second_profile->petal == Petal::mjolnir &&
+                       second_profile->rarity == Rarity::unique)
                   ? DamageKind::lightning
                   : DamageKind::physical;
           retaliation.cause = target_cog ? "cogwheel-contact"
+                              : enemy_player && second_profile->kind == EntityKind::player
+                                  ? "body-contact"
+                              : enemy_player && second_profile->kind == EntityKind::petal
+                                  ? "petal-contact"
                               : second_profile->kind == EntityKind::projectile
                                   ? "projectile-contact" : "mob-contact";
           retaliation.poison_dps = second_profile->poison_on_hit;
           retaliation.poison_seconds = second_profile->poison_seconds;
           retaliation.poison_mob = second_profile->mob;
-          if (target_projectile) {
+          if (target_projectile || enemy_player) {
             retaliation.slow_factor = second_profile->slow_on_hit;
             retaliation.slow_seconds = second_profile->slow_seconds;
             retaliation.slow_electric = second_profile->slow_electric;
@@ -372,6 +445,14 @@ void WorldInstance::resolve_contacts(double dt, const TickTasks& tasks) {
             retaliation.knockback = second_profile->knockback_amount;
             retaliation.chain = second_profile->chain_bounces;
             retaliation.chain_damage = second_profile->chain_damage;
+          }
+          if (enemy_player && second_profile->kind == EntityKind::player) {
+            const auto talents = talent_stats(second_profile->owner);
+            retaliation.poison_dps = std::max(retaliation.poison_dps,
+                                              second_profile->damage * talents.body_poison);
+            if (talents.body_poison > 0) {
+              retaliation.poison_seconds = talents.body_poison_seconds;
+            }
           }
           if (durability_exchange) {
             retaliation.contact_petal = first->id;

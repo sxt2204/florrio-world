@@ -459,6 +459,8 @@ wire::GuestProfile reliable_profile(const Bytes& logical) {
         }
       } else if (tag == wire::protocol::profile::bonus_streak) {
         result.bonus_streak = extension.varuint();
+      } else if (tag == wire::protocol::profile::hel_until) {
+        if (extension.u8()) result.hel_until = extension.f64();
       } else if (tag == wire::protocol::profile::crystal_energy) {
         if (extension.u8()) {
           result.crystal_energy_at = extension.f64();
@@ -1492,6 +1494,29 @@ void card_handles_survive_recycling() {
   require(allocated.size() == available && state.reusable_handles.empty(),
           "Ordinary entities can use every handle skipped while selecting Card suits");
 }
+void domino_handles_survive_recycling() {
+  florr::app::LogicalSession state;
+  for (unsigned generation = 0; generation < 12; ++generation) {
+    std::array<std::uint32_t, 28> handles{};
+    for (std::uint8_t tile = 0; tile < handles.size(); ++tile) {
+      handles[tile] = state.allocate_handle(std::nullopt, tile);
+      require((((handles[tile] & 32767u) ^ (handles[tile] >> 15)) % 28u) == tile,
+              "Domino's native face must match its damage roll across generations");
+    }
+    require(state.allocated_handles.size() == handles.size(),
+            "Choosing Domino faces cannot alias live handles or consume skipped candidates");
+    florr::app::recycle_wire_handles(state, handles);
+    const auto available = state.reusable_handles.size();
+    florr::app::recycle_wire_handles(state, handles);
+    require(state.allocated_handles.empty() && state.reusable_handles.size() == available,
+            "Repeated deletions cannot recycle Domino handles twice");
+  }
+  const auto available = state.reusable_handles.size();
+  std::set<std::uint32_t> allocated;
+  for (std::size_t index = 0; index < available; ++index) allocated.insert(state.allocate_handle());
+  require(allocated.size() == available && state.reusable_handles.empty(),
+          "Ordinary entities can use every handle skipped while selecting Domino faces");
+}
 }  // namespace
 int main() {
   try {
@@ -1500,6 +1525,7 @@ int main() {
     florr::app::Sessions sessions(guests);
     request_boundaries();
     card_handles_survive_recycling();
+    domino_handles_survive_recycling();
     swap_equipment_session(sessions);
     nickname_session(sessions, guests);
     talent_session(sessions, guests);

@@ -128,6 +128,7 @@ struct StatusEffects {
   double second_chance_until{};
   double shock_until{};
   double burrow_until{};
+  double corrupted_until{};
 
   double shield{};
   double shield_max{};
@@ -161,6 +162,7 @@ struct StatusEffects {
     if (shock_until <= now) {
       shock_until = 0;
     }
+    if (corrupted_until <= now) corrupted_until = 0;
   }
 
   [[nodiscard]] double movement_scale(double now) const {

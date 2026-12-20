@@ -136,7 +136,8 @@ void WorldInstance::apply_ability(PetalAction& action) {
             continue;
           }
           // Only Monstera shares this passive healing with nearby flowers.
-          if (slot.kind != Petal::monstera && other.life != slot.owner_life) {
+          if (other.life != slot.owner_life &&
+              (slot.kind != Petal::monstera || map_->map_id() == "hel")) {
             continue;
           }
           const auto* other_body = store_.find(other.body);
@@ -390,6 +391,10 @@ void WorldInstance::approach_corpse(PetalAction& action) {
   if (mark) {
     if (map_->map_id() == "rift") return;
     marked_lives_.insert(fallen->life);
+    mark_requests_.push_back({fallen->account, fallen->controller, fallen->life,
+                              action.player->account, slot.rarity,
+                              rarity_attribute(action.rules, "lock_in_hel",
+                                               slot.rarity >= Rarity::eternal ? 3600 : 300)});
     queue_chat({.kind = ChatEvent::Kind::marked,
                 .actor = action.player->account,
                 .target = fallen->account});
@@ -554,6 +559,7 @@ void WorldInstance::update_contact_petal(PetalAction& action) {
       const auto* ally_body = store_.find(ally.body);
       const auto* ally_profile = profile(ally.body);
       if (ally.phase == sim::PlayerPhase::alive && ally_body && ally_profile &&
+          !pvp_target(player->account, *ally_profile) &&
           !ally_profile->status.undead(elapsed_) &&
           ally_profile->status.burrow_until <= elapsed_ &&
           (ally_body->position - owner->position).length() < search_radius &&

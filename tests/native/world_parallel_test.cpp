@@ -314,8 +314,15 @@ void exceptions_join_workers_and_release_dispatchers(bool overlap = false) {
     check(rejected && fixture.primary.tick() == before, "invalid step partially advanced worlds");
   }
   auto& primary = fixture.primary;
-  const auto mob = primary.spawn_mob(world::Mob::rock, {1200, 1200}, 20, 0);
-  (void)mob;
+  const auto account = fixture.accounts.at("a");
+  const auto* player = primary.players().find_account(account);
+  const core::Vec2 target{1200, 1200};
+  const auto mob = primary.spawn_mob(world::Mob::rock, target, 20, 1);
+  primary.profile(mob)->armor = 0;
+  const auto shot = primary.spawn_entity(world::EntityKind::projectile, "Exception test",
+                                         target, 1, 1, account, player->life);
+  primary.profile(shot)->damage = 1;
+  primary.profile(shot)->lifetime = primary.elapsed() + 1;
   primary.set_base_drop_multiplier_handler([]() -> std::uint32_t { throw 17; });
   bool caught{};
   try {

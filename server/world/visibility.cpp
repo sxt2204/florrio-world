@@ -133,7 +133,31 @@ std::optional<WorldEntityView> WorldInstance::view(core::EntityId id) const {
       value->assembler_recipe,
       value->npc_equipment,
       player ? static_cast<float>(player_stats(body->life).reload_multiplier / talent.reload) : 1,
-      value->card_suit};
+      value->card_suit,
+      value->domino_tile,
+      value->teleport_revision,
+      value->hel_score};
+}
+
+HelScoreboard WorldInstance::hel_scoreboard() const {
+  HelScoreboard result;
+  if (map_->map_id() != "hel") return result;
+  const auto higher = [](const auto& a, const auto& b) {
+    return a.score != b.score ? a.score > b.score : a.account < b.account;
+  };
+  result.leaders.reserve(10);
+  for (const auto& [account, player] : players_.records()) {
+    const auto* body = store_.find(player.body);
+    const auto* flower = profile(player.body);
+    if (player.phase != sim::PlayerPhase::alive || !body || !body->alive || !flower) continue;
+    ++result.alive;
+    HelScoreEntry entry{account, player.body, flower->name, flower->hel_score};
+    const auto place = std::lower_bound(result.leaders.begin(), result.leaders.end(), entry, higher);
+    if (place == result.leaders.end() && result.leaders.size() == 9) continue;
+    result.leaders.insert(place, std::move(entry));
+    if (result.leaders.size() > 9) result.leaders.pop_back();
+  }
+  return result;
 }
 
 std::vector<PetalStateView> WorldInstance::petal_states() const {

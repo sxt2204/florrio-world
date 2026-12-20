@@ -5,6 +5,7 @@
 #include "store/sqlite.hpp"
 
 #include <limits>
+#include <cmath>
 
 namespace florr::store {
 // The client uses 64-bit profile XP and also converts it to double for display.
@@ -306,6 +307,29 @@ std::vector<std::string> Guests::visited_maps(const std::string& token) const {
   }
   return result;
 }
+double Guests::hel_until(const std::string& token) const {
+  std::lock_guard lock(mutex_);
+  Statement query(db_, "SELECT until FROM hel_confinement WHERE account=?1", token);
+  return query.step() == SQLITE_ROW ? sqlite3_column_double(query.value, 0) : 0;
+}
+
+void Guests::mark_in_hel(const std::string& token, double until) {
+  if (!bounded_text(token, 128) || !std::isfinite(until) || until <= 0 || until > 9007199254740991.0) {
+    throw std::invalid_argument("Invalid Hel deadline");
+  }
+  std::lock_guard lock(mutex_);
+  Transaction transaction(db_);
+  run(db_, "UPDATE profiles SET version=version+1 WHERE account=?1 AND version<9223372036854775807", token);
+  if (sqlite3_changes(db_) != 1) throw std::runtime_error("Unknown account or exhausted profile version");
+  run(db_, "INSERT INTO hel_confinement(account,until) VALUES(?1,?2) "
+           "ON CONFLICT(account) DO UPDATE SET until=excluded.until", token, until);
+  run(db_, "INSERT INTO visited_maps(account,map_id) VALUES(?1,'hel') ON CONFLICT DO NOTHING", token);
+  run(db_, "INSERT INTO world_progress(account,map_id,checkpoint_map,checkpoint_id,tier,last_touched,death_count,eligible,selected_map) "
+           "VALUES(?1,'hel','','',0,0,0,1,'hel') ON CONFLICT(account) DO UPDATE SET "
+           "map_id='hel',checkpoint_map='',checkpoint_id='',tier=0,last_touched=0,death_count=0,eligible=1,selected_map='hel'", token);
+  transaction.commit();
+}
+
 void Guests::save_world_progress(const std::string& token, const WorldProgress& progress) {
   if (!bounded_text(progress.map_id, 64) || progress.checkpoint_map.size() > 64 ||
       progress.checkpoint_id.size() > 128 || progress.selected_map.size() > 64 || progress.tier < 0 ||

@@ -243,7 +243,7 @@ void WorldInstance::update_mobs(double dt, const TickTasks& tasks) {
 
     // Combat timers and follower chains (including the Centipede burial
     // wave) need every tick. Other mobs integrate skipped time on their slot.
-    const bool full_rate = brain.target.valid() || brain.provoked ||
+    const bool full_rate = brain.target.valid() || brain.provoked || brain.teleport_at > 0 ||
                            brain.shooter_special != ShooterSpecial::none ||
                            brain.flee_until > elapsed_ || brain.leader.valid() ||
                            (mob.mob == Mob::centipede_desert && brain.underground) ||
@@ -300,7 +300,7 @@ void WorldInstance::update_mobs(double dt, const TickTasks& tasks) {
       initialize_dandelion_missiles(entity, mob, brain);
       body = store_.find(entity);
     }
-    if (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_mecha ||
+    if (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_hel || mob.mob == Mob::wasp_mecha ||
         mob.mob == Mob::scorpion) {
       initialize_mounted_missile(entity, mob, brain);
       body = store_.find(entity);
@@ -364,6 +364,7 @@ void WorldInstance::update_mobs(double dt, const TickTasks& tasks) {
         continue;
       }
     }
+    if (mob.mob == Mob::gambler) update_npc_equipment(entity, mob_dt);
     if (mob.status.shocked(elapsed_)) {
       brain.movement_velocity = {};
       continue;

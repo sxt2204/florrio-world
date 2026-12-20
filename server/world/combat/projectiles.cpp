@@ -79,7 +79,9 @@ void WorldInstance::update_projectiles(double dt) {
       const double angle = std::atan2(source->facing.y, source->facing.x);
       value.previous_position = body->position;
       body->position = source->position + core::rotate(value.projectile_offset, angle);
-      body->facing = core::normalized_or(body->position - source->position, {1, 0}, 1e-9);
+      body->facing = value.native_projectile_type == 9
+                         ? core::rotate(value.projectile_heading, angle)
+                         : core::normalized_or(body->position - source->position, {1, 0}, 1e-9);
       continue;  // The finite attached seeds start their TTL only on release.
     }
     if (!value.owner_life.valid() && !value.hostile) {
@@ -94,7 +96,8 @@ void WorldInstance::update_projectiles(double dt) {
     const double flight_age = value.projectile_age;
     const bool native_launch_clock =
         value.native_projectile_type == 2 || value.native_projectile_type == 3 ||
-        value.native_projectile_type == 6 || value.native_projectile_type == 7;
+        value.native_projectile_type == 6 || value.native_projectile_type == 7 ||
+        value.native_projectile_type == 9;
     if (native_launch_clock || missile_flight || mecha_flight) {
       // Release is observed at this step's time. TTL starts there even though
       // the launch interval already advances the position.
@@ -149,7 +152,8 @@ void WorldInstance::update_projectiles(double dt) {
           continue;
         }
         const bool candidate = value.hostile ? is_friendly_target_body(*other_profile)
-                                             : is_hostile_mob_body(*other_profile);
+                                             : is_hostile_mob_body(*other_profile) ||
+                                                   pvp_target(value.owner, *other_profile);
         if (!candidate) {
           continue;
         }
@@ -293,7 +297,8 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
       if (first && first->alive && target && target->health > 0 &&
           !(target->kind == EntityKind::mob &&
             behavior(target->mob).mechanic("immuneMobEffects", 0) != 0) &&
-          (owner.valid() ? is_hostile_mob_body(*target) : is_friendly_target_body(*target))) {
+          (owner.valid() ? is_hostile_mob_body(*target) || pvp_target(owner, *target)
+                         : is_friendly_target_body(*target))) {
         best = first_target;
       }
     }
@@ -328,7 +333,8 @@ bool WorldInstance::spawn_lightning(core::EntityId source, core::AccountId owner
       }
       const bool missile = target->kind == EntityKind::projectile || target->native_projectile_type;
       const bool candidate =
-          owner.valid() ? is_hostile_mob_body(*target) || (missile && target->hostile)
+          owner.valid() ? is_hostile_mob_body(*target) || (missile && target->hostile) ||
+                              pvp_target(owner, *target)
                         : (is_friendly_target_body(*target) || (missile && target->owner.valid()));
       if (!candidate || target->health <= 0 ||
           (target->kind == EntityKind::mob &&
@@ -450,7 +456,8 @@ core::EntityId WorldInstance::spawn_ground_petal(Petal kind, Rarity rarity, core
 }
 
 // Range checks use the body that was touched. Faction and status belong to its health owner.
-EntityProfile* WorldInstance::ground_effect_target(EntityProfile& part, bool hostile) {
+EntityProfile* WorldInstance::ground_effect_target(EntityProfile& part,
+                                                    const EntityProfile& source) {
   auto* target = profile(part.health_owner);
   if (!target) {
     target = &part;
@@ -458,7 +465,9 @@ EntityProfile* WorldInstance::ground_effect_target(EntityProfile& part, bool hos
   if (target->kind != EntityKind::mob && target->kind != EntityKind::player) {
     return nullptr;
   }
-  const bool affected = hostile ? is_friendly_body(*target) : is_hostile_mob_body(*target);
+  const bool affected = source.hostile ? is_friendly_body(*target)
+                                       : is_hostile_mob_body(*target) ||
+                                             pvp_target(source.owner, *target);
   return affected ? target : nullptr;
 }
 
@@ -502,7 +511,7 @@ void WorldInstance::refresh_web_slow() {
           (other->position - body->position).length() > radius + part->radius) {
         continue;
       }
-      auto* target = ground_effect_target(*part, web.hostile);
+      auto* target = ground_effect_target(*part, web);
       if (!target) {
         continue;
       }
@@ -568,7 +577,7 @@ void WorldInstance::update_ground_petals(double dt) {
       if (!part || (other.position - body->position).length() > radius + part->radius) {
         return;
       }
-      const auto* target = ground_effect_target(*part, value.hostile);
+      const auto* target = ground_effect_target(*part, value);
       if (!target) {
         return;
       }
@@ -648,9 +657,18 @@ void WorldInstance::explode_petal(core::EntityId entity, EntityProfile& petal,
   record("petal-explode", entity, petal.owner_life, position, count, "explode");
 }
 
+bool WorldInstance::pvp_target(core::AccountId owner, const EntityProfile& target) const {
+  return map_->map_id() == "hel" && owner.valid() && target.owner.valid() &&
+         owner != target.owner && target.native_projectile_type != 10 && !target.native_web &&
+         is_friendly_target_body(target);
+}
+
 bool WorldInstance::summon_target(
     const EntityProfile& summon, const EntityProfile& candidate,
     std::map<core::AccountId, std::vector<core::AccountId>>& squads) const {
+  if (candidate.kind == EntityKind::player) {
+    return pvp_target(summon.owner, candidate);
+  }
   if (candidate.kind != EntityKind::mob || candidate.mob == Mob::termite_mound ||
       candidate.mob == Mob::assembler) {
     return false;
@@ -659,7 +677,7 @@ bool WorldInstance::summon_target(
     if (!summon.owner.valid() || summon.owner == candidate.owner) {
       return false;
     }
-    if (squad_handler_) {
+    if (map_->map_id() != "hel" && squad_handler_) {
       auto [entry, inserted] = squads.try_emplace(summon.owner);
       if (inserted) {
         entry->second = squad_for(summon.owner);

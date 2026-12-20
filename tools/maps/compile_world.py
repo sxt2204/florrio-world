@@ -21,7 +21,7 @@ SPEC = importlib.util.spec_from_file_location("world_tiled_geometry", HERE / "im
 TILED = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(TILED)
 ENABLED = {"training_grounds", "garden", "desert", "ocean", "jungle", "ant_hell",
-           "sewers", "factory", "crystal_room"}
+           "sewers", "factory", "crystal_room", "hel"}
 DYNAMIC = {"pyramid", "br/pyramid"}
 ENABLED_DYNAMIC = {"pyramid"}
 RARITIES = ["common", "unusual", "rare", "epic", "legendary", "mythic", "ultra",
@@ -120,6 +120,12 @@ def runtime_object(map_id, layer, obj):
                                               label + ".extra_spawn_delay", 0),
                       maxRarity=rarity(p.get("max_rarity"), label + ".max_rarity"),
                       forceRarity=rarity(p.get("force_rarity"), label + ".force_rarity"))
+        # Keep the recording-calibrated ordinary Factory pool across rebuilds.
+        # Original properties/raw remain intact for source provenance.
+        # See docs/protocol/desert-factory-spawn-calibration.md.
+        if map_id == "factory" and p["mobs"] == \
+                "mecha_flower:1;wasp_mecha:4;spider_mecha:4;crab_mecha:2;barrel:0.2;":
+            result["mobs"] = "factory"
         if result["density"] < 0 or result["extraSpawnDelay"] < 0:
             raise ValueError(f"{label}: negative density or spawn delay")
         if result["team"] != int(result["team"]):

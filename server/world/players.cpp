@@ -73,7 +73,17 @@ EntityProfile WorldInstance::new_player_profile(core::AccountId account, core::L
   return profile_value;
 }
 
-std::optional<core::Vec2> WorldInstance::available_spawn(core::AccountId account) const {
+void WorldInstance::start_hel_second_chance_cooldown(core::AccountId account) {
+  if (map_->map_id() != "hel") return;
+  const auto talent = talent_stats(account);
+  if (talent.second_chance_seconds > 0) {
+    second_chance_ready_[account] = std::max(
+        second_chance_ready_[account], elapsed_ + talent.second_chance_cooldown);
+  }
+}
+
+std::optional<core::Vec2> WorldInstance::available_spawn(core::AccountId account) {
+  if (map_->map_id() == "hel") return available_mark_spawn(account);
   if (const auto entrance = reentry_points_.find(account); entrance != reentry_points_.end()) {
     return safe_near(entrance->second, 256);
   }
@@ -131,6 +141,7 @@ void WorldInstance::apply_join(const JoinQueueEntry& entry) {
   }
   if (!profile(result.body)) {
     profiles_[result.body] = new_player_profile(entry.account, result.life);
+    start_hel_second_chance_cooldown(entry.account);
     equip_initial_petals(result.life);
     recompute_player_stats(result.life);
     profiles_.at(result.body).health = profiles_.at(result.body).max_health;
@@ -310,6 +321,7 @@ void WorldInstance::apply_death(core::LifeId life) {
       value->poison_death = false;
     }
     value->health = 0;
+    value->hel_score = 0;
   }
   const auto damage = last_damage_.find(result.body);
   const auto detail = damage == last_damage_.end() ? DamageEvent{} : damage->second;
@@ -341,6 +353,7 @@ void WorldInstance::apply_respawn(const RespawnQueueEntry& entry) {
   }
   remove_owned_entities(entry.life);
   second_chance_ready_.erase(account);
+  start_hel_second_chance_cooldown(account);
   profiles_.erase(previous_body);
   auto profile_value = new_player_profile(account, result.life);
   profile_value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
@@ -359,6 +372,46 @@ void WorldInstance::prevent_revival(core::AccountId account, double duration) {
     unrevivable_until_[account] = elapsed_ + duration;
     unrevivable_duration_[account] = duration;
   }
+}
+
+bool WorldInstance::mark_respawn(core::LifeId life, std::optional<core::Vec2> reserved) {
+  const auto* previous = players_.find_life(life);
+  if (map_->map_id() != "hel" || !previous || previous->phase != sim::PlayerPhase::dead ||
+      !previous->controller.valid() || !marked_lives_.contains(life)) {
+    return false;
+  }
+  const auto account = previous->account;
+  const auto connection = previous->controller;
+  const auto previous_body = previous->body;
+  const auto spawn = reserved ? reserved : available_mark_spawn(account);
+  if (!spawn || !spawn->finite() || map_->blocked(*spawn, player_radius) ||
+      !position_available(*spawn, player_radius, previous_body) ||
+      store_.size() + active_loadout_slots + 1 >= maximum_entities) {
+    return false;
+  }
+  const auto result = players_.respawn(connection, life, *spawn);
+  if (!result.ok) return false;
+  remove_owned_entities(life);
+  profiles_.erase(previous_body);
+  second_chance_ready_.erase(account);
+  start_hel_second_chance_cooldown(account);
+  auto value = new_player_profile(account, result.life);
+  value.previous_position = *spawn;
+  value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
+  profiles_[result.body] = std::move(value);
+  equip_initial_petals(result.life);
+  recompute_player_stats(result.life);
+  profiles_.at(result.body).health = profiles_.at(result.body).max_health;
+  unrevivable_until_.erase(account);
+  unrevivable_duration_.erase(account);
+  input_queue_.erase(connection);
+  respawn_queue_.erase(connection);
+  std::erase_if(rescue_queue_, [&](const auto& request) {
+    return request.rescuer_life == life || request.target_life == life;
+  });
+  record("respawn", result.body, result.life, *spawn, 0, "dark-mark");
+  interest_index_state_ = InterestIndex::unavailable;
+  return true;
 }
 
 bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target_life,
@@ -384,6 +437,7 @@ bool WorldInstance::rescue_player(core::LifeId rescuer_life, core::LifeId target
   if ((!npc_rescuer && (!rescuer || rescuer->phase != sim::PlayerPhase::alive)) || !source_body ||
       !source_body->alive || !target || target->phase != sim::PlayerPhase::dead ||
       !target->controller.valid() || !target_body || !target_profile ||
+      (flower_appearance(target_life) & 512u) != 0 ||
       (!attached && (source_body->position - target_body->position).length() > 250) ||
       unrevivable_until_[target->account] > elapsed_) {
     return false;

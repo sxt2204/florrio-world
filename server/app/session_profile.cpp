@@ -109,6 +109,8 @@ wire::GuestProfile load_profile(store::Guests& guests, const LogicalSession& sta
   const auto bonus = guests.bonus(state.identity);
   result.bonus_activated_at = bonus.activated_at;
   result.bonus_streak = bonus.streak;
+  const auto hel_until = guests.hel_until(state.identity);
+  if (hel_until > 0) result.hel_until = hel_until;
   const core::SystemWallClock clock;
   const auto npc = guests.npc_status(
       state.identity, static_cast<double>(clock.unix_milliseconds()) / 1000);
@@ -274,6 +276,7 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   state.deferred_equipment_resize = false;
   const auto saved_world = guests_.world_progress(identity);
   if (router_) {
+    router_->restore_hel_until(state.account, guests_.hel_until(identity));
     router_->reset_document(state.account, saved_world ? saved_world->selected_map : "");
   } else if (world_) {
     world_->expire_account(state.account);
@@ -395,6 +398,7 @@ std::string Session::select_start_map(std::uint32_t selector) {
     return "map-unavailable";
   }
   const std::string map(main_maps[selector]);
+  if (map != "hel" && sessions_.router_->hel_locked(state_->account)) return "hel-locked";
   const auto visited = sessions_.guests_.visited_maps(state_->identity);
   if (std::find(visited.begin(), visited.end(), map) == visited.end()) {
     return "map-not-visited";

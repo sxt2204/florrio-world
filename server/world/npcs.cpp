@@ -27,6 +27,18 @@ bool titan_excluded(Petal kind) {
   }
 }
 
+double gambler_petal_radius(Petal kind, double fallback) {
+  // The Hel recording carries these native radii at every observed rarity.
+  switch (kind) {
+    case Petal::clover: return 10;
+    case Petal::dice: return 14;
+    case Petal::chip:
+    case Petal::card:
+    case Petal::domino: return 13;
+    default: return fallback;
+  }
+}
+
 }  // namespace
 
 void WorldInstance::announce_super_craft() {
@@ -55,13 +67,18 @@ void WorldInstance::set_forged_unique_types(std::span<const std::uint32_t> types
 void WorldInstance::configure_npc_equipment(core::EntityId entity) {
   auto* value = profile(entity);
   if (!catalog_ || !value || (value->map_object != MapObjectKind::trader &&
-                              value->map_object != MapObjectKind::titan)) return;
+                              value->map_object != MapObjectKind::titan &&
+                              value->mob != Mob::gambler)) return;
   auto equipment =
       value->npc_equipment ? *value->npc_equipment : NpcEquipment{};
   const auto previous = equipment;
   const bool trader = value->map_object == MapObjectKind::trader;
+  const bool gambler = value->mob == Mob::gambler;
+  static constexpr std::array gambler_petals{
+      Petal::clover, Petal::dice, Petal::chip, Petal::card, Petal::domino,
+      Petal::chip, Petal::card, Petal::dice, Petal::domino, Petal::chip};
   std::vector<Petal> choices;
-  if (!trader) {
+  if (!gambler && !trader) {
     for (const auto& definition : catalog_->petals()) {
       if (!titan_excluded(definition.kind) && !forged_unique_types_.contains(definition.kind) &&
           definition.rarities[Rarity::unique]) {
@@ -70,7 +87,18 @@ void WorldInstance::configure_npc_equipment(core::EntityId entity) {
     }
   }
   for (std::size_t index = 0; index < equipment.size(); ++index) {
-    if (trader) {
+    if (gambler) {
+      const auto& rules = behavior(Mob::gambler);
+      const auto count = std::clamp(static_cast<std::size_t>(
+          rules.mechanic("petalCountCommon", 5) + rules.mechanic("petalCountPerRarity", 1) *
+              client_rarity(value->rarity)), std::size_t{1}, equipment.size());
+      if (index >= count) {
+        equipment[index] = {};
+      } else if (equipment[index].kind == Petal::none) {
+        // Complete Hel recording rings establish this rarity progression.
+        equipment[index] = {gambler_petals[index], value->rarity};
+      }
+    } else if (trader) {
       equipment[index] =
           index < 8 ? NpcEquipmentPetal{
                           Petal::coin, *rarity_from_client(static_cast<std::int64_t>(index))}
@@ -124,7 +152,7 @@ void WorldInstance::configure_npc_equipment(core::EntityId entity) {
     const auto& definition = petal_definition(item.kind);
     const auto* rules = definition_for_rarity(item.kind, item.rarity);
     if (!rules) continue;
-    const unsigned copies = definition.passive ? 0
+    const unsigned copies = definition.passive && !gambler ? 0
                             : petal_behavior(item.kind).ability == PetalAbility::multi_projectile
                                 ? 1 : std::min(32u, natural_petal_copies(item.kind, item.rarity, rules));
     state.petals[index].resize(copies);
@@ -191,12 +219,31 @@ void WorldInstance::update_npc_equipment(core::EntityId entity, double dt) {
   if (!owner_profile || !owner || !state || !owner_profile->npc_equipment) return;
   const auto& equipment = state->effective_equipment;
   const bool titan = owner_profile->map_object == MapObjectKind::titan;
+  const bool gambler = owner_profile->mob == Mob::gambler;
+  if (gambler && owner_profile->rarity >= Rarity::super && entity_query_) {
+    const auto& rules = behavior(Mob::gambler);
+    const double range = rules.mechanic("corruptionRadius", 350);
+    std::vector<std::size_t> nearby;
+    entity_query_->query(core::aabb_around(owner->position, range), nearby);
+    for (const auto slot : nearby) {
+      const auto* candidate = store_.find_slot(slot);
+      auto* flower = candidate ? profile(candidate->id) : nullptr;
+      if (!candidate || !candidate->alive || !flower || flower->kind != EntityKind::player ||
+          flower->health <= 0 || (candidate->position - owner->position).length() > range) continue;
+      flower->status.corrupted_until =
+          elapsed_ + rules.mechanic("corruptionDurationSeconds", 1);
+      corrupt_summoned_beetles(candidate->life);
+      // Corruption removes the native Undead state. Let the ordinary expiry
+      // path handle the resulting death, preserving its locked Bandage rules.
+      if (flower->status.undead(elapsed_)) flower->status.undead_until = elapsed_;
+    }
+  }
   state->phase = std::fmod(state->phase + state->rotation_speed * dt, tau);
   std::size_t layout{};
   for (std::size_t index = 0; index < equipment.size(); ++index) {
     if (equipment[index].kind == Petal::none) continue;
     const auto* rules = definition_for_rarity(equipment[index].kind, equipment[index].rarity);
-    if (!petal_definition(equipment[index].kind).passive) {
+    if (gambler || !petal_definition(equipment[index].kind).passive) {
       layout += separate_orbit_copies(equipment[index].kind, equipment[index].rarity, rules)
                     ? state->petals[index].size() : 1;
     }
@@ -212,7 +259,7 @@ void WorldInstance::update_npc_equipment(core::EntityId entity, double dt) {
     const auto* rules = definition_for_rarity(item.kind, item.rarity);
     const auto& behavior_value = petal_behavior(item.kind);
     uranium = uranium || item.kind == Petal::uranium;
-    if (!rules || definition.passive) continue;
+    if (!rules || (definition.passive && !gambler)) continue;
     const bool separate = separate_orbit_copies(item.kind, item.rarity, rules);
     auto& copies = state->petals[index];
     for (std::size_t copy = 0; copy < copies.size(); ++copy) {
@@ -220,7 +267,7 @@ void WorldInstance::update_npc_equipment(core::EntityId entity, double dt) {
       const double phase =
           state->phase + tau * static_cast<double>(ordinal) / static_cast<double>(layout);
       if (separate) ++ordinal;
-      double radius = titan ? combat_rules_.attack_radius : combat_rules_.neutral_radius;
+      double radius = titan || gambler ? combat_rules_.attack_radius : combat_rules_.neutral_radius;
       if (behavior_value.ability == PetalAbility::heal_burst ||
           behavior_value.ability == PetalAbility::revive || item.kind == Petal::shell) {
         radius = combat_rules_.neutral_radius;
@@ -238,17 +285,46 @@ void WorldInstance::update_npc_equipment(core::EntityId entity, double dt) {
       if (!store_.find(slot.entity)) {
         if (slot.entity.valid()) {
           slot.ready_at = elapsed_ + rules->reload_seconds.value_or(0);
+          if (item.kind == Petal::card) {
+            slot.card_suit = static_cast<std::uint8_t>(rng_.unit(core::RngStream::effects) * 4);
+          }
         }
         slot.entity = {};
         if (elapsed_ < slot.ready_at || store_.size() >= maximum_entities - maximum_drops) continue;
+        const auto suit = slot.card_suit;
+        const auto health = rules->health4 ? rules->health4->at(suit) : rules->health.value_or(1);
+        const auto petal_radius = gambler
+                                      ? gambler_petal_radius(item.kind, definition.simulation_radius)
+                                      : definition.simulation_radius;
         const auto petal = spawn_entity(EntityKind::petal, definition.name, target,
-                                         definition.simulation_radius,
-                                         std::max(1.0, rules->health.value_or(1)), {}, owner->life);
+                                         petal_radius,
+                                         std::max(1.0, health), {}, owner->life);
         auto& value = profiles_.at(petal);
         value.petal = item.kind;
         value.rarity = item.rarity;
         value.orbit = true;
         value.projectile_source = entity;
+        value.card_suit = suit;
+        if (gambler) {
+          value.hostile = true;
+          value.damage = rules->damage4 ? rules->damage4->at(suit) : rules->damage.value_or(0);
+          if (item.kind == Petal::domino && rules->damage_range) {
+            // Native f2727 selects this triangular double-six table from the
+            // entity handle. Projection keeps that visible tile and damage equal.
+            const auto tile = static_cast<std::uint8_t>(rng_.unit(core::RngStream::effects) * 28);
+            value.domino_tile = tile;
+            unsigned remainder = tile, first{}, second{};
+            for (; first <= 6; ++first) {
+              if (remainder <= first) {
+                second = remainder;
+                break;
+              }
+              remainder -= first + 1;
+            }
+            value.damage = rules->damage_range->at(1) * static_cast<double>(first * second) / 36;
+          }
+          if (item.kind == Petal::chip) value.evasion = rarity_attribute(rules, "evasion", 0);
+        }
         slot.entity = petal;
         slot.active_seconds = 0;
       }

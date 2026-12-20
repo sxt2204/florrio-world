@@ -449,7 +449,7 @@ std::string WorldInstance::digest() const {
           << value->aggro_radius << ' ' << value->velocity.x << ' ' << value->velocity.y << ' '
           << value->lifetime << ' ' << value->next_action_time << ' '
           << value->status.invulnerable_until << ' ' << value->knockback.x << ' '
-          << value->knockback.y << '\n';
+          << value->knockback.y << ' ' << value->hel_score << '\n';
     }
   }
   for (const auto& slot : petal_slots_) {

@@ -303,7 +303,7 @@ void WorldInstance::settle_deaths() {
     std::set<core::AccountId> recipients;
     for (const auto& [account, amount] : ranked) {
       recipients.insert(account);
-      if (!loot_squad_reader_ && !squad_handler_) continue;
+      if (map_->map_id() == "hel" || (!loot_squad_reader_ && !squad_handler_)) continue;
       const auto members = loot_squad_reader_ ? loot_squad_reader_(account) : squad_for(account);
       for (const auto member : members) {
         if (players_.find_account(member)) recipients.insert(member);
@@ -327,6 +327,18 @@ void WorldInstance::settle_deaths() {
     }();
     const auto& definition = mob_definition(reward_mob);
     const bool illuminated = pyramid_illuminated(position, value->radius);
+    const auto experience = mob_experience(definition, rarity);
+    if (illuminated && map_->map_id() == "hel") {
+      // Apply once at defeat, independently of durable XP retries. Only this
+      // life's living flower retains score; account XP still rewards dead contributors.
+      for (const auto account : recipients) {
+        const auto* recipient = players_.find_account(account);
+        auto* flower = recipient ? profile(recipient->body) : nullptr;
+        if (!recipient || recipient->phase != sim::PlayerPhase::alive || !flower) continue;
+        flower->hel_score += std::min<std::uint64_t>(
+            experience, std::numeric_limits<std::uint64_t>::max() - flower->hel_score);
+      }
+    }
     if (illuminated && (mob_defeat_handler_ || defeat_batch_)) {
       for (const auto account : recipients) {
         pending_mob_defeats_.push_back({
@@ -335,13 +347,9 @@ void WorldInstance::settle_deaths() {
             rarity,
             drop_epoch_ + ":" + std::to_string(id_.value()) + ":defeat:" + std::to_string(id.slot) +
                 ":" + std::to_string(id.generation) + ":account:" + std::to_string(account.value()),
-            mob_experience(definition, rarity),
+            experience,
         });
       }
-    }
-    // Unattributed environmental deaths have one public recipient.
-    if (contributions.empty()) {
-      recipients.emplace();
     }
     if (mob == Mob::tomb && found) {
       // The empty shell lingers after the defeat.
@@ -360,7 +368,9 @@ void WorldInstance::settle_deaths() {
     } else {
       erase_entity(id);
     }
-    if (!illuminated) {
+    // Wild mob damage never creates a public reward. A player must qualify
+    // through the ordinary contribution ranking before any loot is rolled.
+    if (!illuminated || recipients.empty()) {
       continue;
     }
     bool capacity_reached{};

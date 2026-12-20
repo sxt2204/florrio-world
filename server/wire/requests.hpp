@@ -92,6 +92,10 @@ inline ReliableRequestBatch parse_client_requests(std::span<const std::uint8_t> 
           (void)reader.u8();
         }
         break;
+      case protocol::client_command::plinko:  // f725: roll identity, Chip descriptor.
+        (void)reader.varuint();
+        if (reader.varuint()) (void)reader.u8();
+        break;
       case protocol::client_command::trade:         // f5235: selected descriptor.
       case protocol::client_command::oracle_craft:  // f5213: selected descriptor.
       case protocol::client_command::forge:         // f5309: selected descriptor.

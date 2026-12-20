@@ -17,7 +17,9 @@
     "nameDisplay": "reference/52618cae/evidence/entity/name-audit.json",
     "nameConsumer": "reference/52618cae/evidence/entity/name-audit.json",
     "clockConsumer": "reference/52618cae/evidence/runtime/clock-audit.json",
-    "transformAxes": "reference/52618cae/evidence/entity/axis-audit.json"
+    "transformAxes": "reference/52618cae/evidence/entity/axis-audit.json",
+    "transformSnap": "docs/protocol/evidence/hel-teleport-transform.json",
+    "helScoreboard": "docs/protocol/hel-scoreboard-52618cae.json"
   },
   "codec": {
     "multiplier": 103225,
@@ -89,6 +91,7 @@
     "oracle_used_at": 9,
     "bonus_activated_at": 11,
     "bonus_streak": 12,
+    "hel_until": 13,
     "crystal_energy": 16,
     "tag_xor": 1,
     "tag_end": 1,
@@ -150,7 +153,8 @@
     "squad_accept": 54,
     "squad_ignore": 49,
     "buy_shop_petal": 99,
-    "lock_shop": 44
+    "lock_shop": 44,
+    "plinko": 12
   },
   "serverCommands": {
     "chat": 76,
@@ -166,6 +170,7 @@
     "warp_end": 6,
     "map_unlock": 52,
     "lightning_arc": 62,
+    "snap_transform": 83,
     "hit_flash": 97,
     "combat_number": 5,
     "passkey_challenge": 96,
@@ -175,7 +180,8 @@
     "trade_result": 25,
     "assemble_result": 34,
     "forge_result": 74,
-    "absorb_result": 98
+    "absorb_result": 98,
+    "plinko_result": 61
   },
   "clientPayloads": {
     "chat_command": [
@@ -346,6 +352,10 @@
     ],
     "lock_shop": [
       "B"
+    ],
+    "plinko": [
+      "varuint",
+      "descriptor"
     ]
   },
   "serverPayloads": {
@@ -406,6 +416,9 @@
       "f",
       "f"
     ],
+    "snap_transform": [
+      "I"
+    ],
     "hit_flash": [
       "I",
       "B"
@@ -421,7 +434,21 @@
     "passkey_unknown": [
       "blob"
     ],
-    "passkey_failed": []
+    "passkey_failed": [],
+    "plinko_result": [
+      "varuint",
+      "optional_u16",
+      "varuint",
+      "varuint",
+      "varuint",
+      "varuint",
+      "varuint",
+      "varuint",
+      "varuint",
+      "varuint",
+      "varuint",
+      "varuint"
+    ]
   },
   "entityHeader": {
     "xor_mask": 203,
@@ -455,7 +482,8 @@
     "attachment": 27,
     "guild": 22,
     "squad": 23,
-    "unique": 29
+    "unique": 29,
+    "scoreboard": 18
   },
   "entityFields": {
     "player_level": {
@@ -753,6 +781,30 @@
     "shop_next_rotation": {
       "id": 37,
       "type": "d"
+    },
+    "player_score": {
+      "id": 16,
+      "type": "f"
+    },
+    "scoreboard_ids": {
+      "id": 63,
+      "type": "indexed_u32"
+    },
+    "scoreboard_scores": {
+      "id": 65,
+      "type": "indexed_varuint"
+    },
+    "scoreboard_count": {
+      "id": 66,
+      "type": "B"
+    },
+    "scoreboard_alive": {
+      "id": 68,
+      "type": "varuint"
+    },
+    "scoreboard_names": {
+      "id": 69,
+      "type": "indexed_string"
     }
   },
   "unnamedFieldTypes": {},

@@ -133,6 +133,18 @@ SEGMENTS = {
 # Mechanics numeric fields copied into the runtime `mechanics` map. Keys are
 # raw mechanic names, values are runtime names.
 MOB_MECHANIC_COPY = {
+    "massiveSegmentChance": "massiveSegmentChance",
+    "massiveSegmentMax": "massiveSegmentMax",
+    "petalCountCommon": "petalCountCommon",
+    "petalCountPerRarity": "petalCountPerRarity",
+    "petalCountMax": "petalCountMax",
+    "corruptionRadius": "corruptionRadius",
+    "corruptionDurationSeconds": "corruptionDurationSeconds",
+    "teleportRange": "teleportRange",
+    "teleportPredictionSeconds": "teleportPredictionSeconds",
+    "teleportWindupSeconds": "teleportWindupSeconds",
+    "missileFanRadians": "missileFanRadians",
+    "missileFanJitterRadians": "missileFanJitterRadians",
     "psionicConnection": "psionicConnection",
     "psionicRadius": "psionicRadius",
     "lifespanSeconds": "lifespanSeconds",
@@ -190,6 +202,9 @@ MOB_MECHANIC_COPY = {
     "missileIntervalRarity2": "missileIntervalRarity2",
     "missileRangeIncludesRadii": "missileRangeIncludesRadii",
     "missileIntervalRarity6": "missileIntervalRarity6",
+    "missileIntervalRarity7": "missileIntervalRarity7",
+    "missileIntervalRarity8": "missileIntervalRarity8",
+    "missileIntervalRarity9": "missileIntervalRarity9",
 
     "invulnerable": "invulnerable",
     "immuneMobEffects": "immuneMobEffects",
@@ -634,7 +649,7 @@ def build() -> dict:
     petals = {sid: petal_record(petal_raw[sid], sid) for sid in petal_sids}
     return {
         "schema": "world.behaviors/1",
-        "version": "2026-12-12-factory-recording",
+        "version": "2026-12-19-hel-recording",
         "sources": {
             "catalog": "data/catalog/catalog.json",
             "raw": "data/behaviors/raw/",

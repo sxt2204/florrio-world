@@ -199,6 +199,25 @@ void WorldInstance::launch_petal(PetalAction& action) {
   consume_petal(action, "petal-launch");
 }
 
+void WorldInstance::corrupt_summoned_beetles(core::LifeId life) {
+  // Follow only this flower's bounded Egg summon lists. The mutation keeps the
+  // existing body, lifetime and exported Egg combat stats intact.
+  for (const auto index : petal_indices(life)) {
+    const auto& slot = petal_slots_[index];
+    if (slot.kind != Petal::beetle_egg) continue;
+    for (const auto entity : slot.summons) {
+      auto* value = profile(entity);
+      if (!value || value->mob != Mob::beetle || value->owner_life != life || value->health <= 0) {
+        continue;
+      }
+      value->mob = Mob::beetle_hel;
+      auto& brain = mob_brains_[entity];
+      brain.behavior = &behavior(Mob::beetle_hel);
+      brain.teleport_timer = elapsed_ + 2;
+    }
+  }
+}
+
 void WorldInstance::summon_from_petal(PetalAction& action) {
   auto& slot = action.slot;
   const auto& behavior_value = action.behavior;
@@ -238,6 +257,9 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
     return;
   }
   if (behavior_value.summon_kind != Mob::none) {
+    const auto summon_kind = behavior_value.summon_kind == Mob::beetle &&
+                                     (flower_appearance(slot.owner_life) & 512u)
+                                 ? Mob::beetle_hel : behavior_value.summon_kind;
     const bool continuous = slot.kind == Petal::stick || slot.kind == Petal::magic_stick;
     const bool magic = slot.kind == Petal::magic_stick;
     // The native crown spawn payload explicitly names Mythic Mummy Beetles,
@@ -272,7 +294,7 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
       const auto spawn_position =
           owner->position + core::Vec2{std::cos(angle), std::sin(angle)} * 60;
       const auto summoned =
-          spawn_mob_near(behavior_value.summon_kind, summon_rarity, spawn_position,
+          spawn_mob_near(summon_kind, summon_rarity, spawn_position,
                          summoned_mob_radius_scale(behavior_value.summon_kind, summon_rarity));
       if (!summoned.valid()) {
         continue;
@@ -301,7 +323,7 @@ void WorldInstance::summon_from_petal(PetalAction& action) {
       }
       slot.summons.push_back(summoned);
       record("petal-summon", summoned, slot.owner_life, spawn_position, 1,
-             std::string(mob_sid(behavior_value.summon_kind)));
+             std::string(mob_sid(summon_kind)));
     }
     if (continuous) {
       slot.active_seconds = std::max(0.0, slot.active_seconds - slot.activation_seconds);

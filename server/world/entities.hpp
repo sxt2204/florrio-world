@@ -99,6 +99,7 @@ struct EntityProfile {
   Mob mob{Mob::none};
   MapObjectKind map_object{MapObjectKind::none};
   std::uint8_t card_suit{};
+  std::optional<std::uint8_t> domino_tile;
   double damage{};
   double speed{};
   double aggro_radius{};
@@ -112,6 +113,8 @@ struct EntityProfile {
   // excluded when recovering control velocity for the next contact impulse.
   core::Vec2 knockback_displacement;
   core::Vec2 previous_position;
+  // Retained across ticks so a slower publication still snaps native interpolation.
+  std::uint64_t teleport_revision{};
   core::Vec2 reachable_position;
   double reachable_radius{-1};
   double lifetime{};
@@ -186,6 +189,8 @@ struct EntityProfile {
   core::Vec2 npc_origin;
   double npc_next_chat{};
   std::shared_ptr<const NpcEquipment> npc_equipment;
+  // Current Hel life: mob XP awarded by the ordinary loot qualification.
+  std::uint64_t hel_score{};
 };
 
 // Per-mob decision state. Kept outside EntityProfile so projection code never
@@ -221,6 +226,9 @@ struct MobBrain {
   double summon_timer{};
   double lightning_timer{};
   double teleport_timer{};
+  double teleport_at{};
+  core::Vec2 teleport_destination;
+  core::EntityId teleport_warning;
   double aura_timer{};
   core::EntityId leader;
   std::uint8_t segment_index{};
@@ -279,6 +287,8 @@ struct MobBrain {
   double starfish_defensive_spin{};
   core::EntityId mounted_projectile;
   double mounted_projectile_ready{};
+  std::array<core::EntityId, 5> shotgun_projectiles{};
+  std::array<double, 5> shotgun_ready{};
   double shot_release_at{};
   double shot_recovery_until{};
   core::Vec2 shot_direction;
@@ -364,6 +374,9 @@ struct WorldEntityView {
   std::shared_ptr<const NpcEquipment> npc_equipment;
   float petal_reload_multiplier{1};
   std::uint8_t card_suit{};
+  std::optional<std::uint8_t> domino_tile;
+  std::uint64_t teleport_revision{};
+  std::uint64_t hel_score{};
 };
 
 struct PetalStateView {

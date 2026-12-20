@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/performance.hpp"
+#include "core/clock.hpp"
 #include "world/world_instance.hpp"
 
 #include <array>
@@ -75,6 +76,11 @@ class WorldRouter {
   void reset_document(core::AccountId account, const std::string& saved_map);
   // The authenticated start-page session checks discovery and idle state.
   bool select_start_map(core::AccountId account, const std::string& map);
+  void set_mark_handler(std::function<bool(core::AccountId, double)> handler,
+                        const core::WallClock* clock = nullptr);
+  void restore_hel_until(core::AccountId account, double until);
+  [[nodiscard]] double hel_until(core::AccountId account) const;
+  [[nodiscard]] bool hel_locked(core::AccountId account) const;
   bool abandon_termite_mound(core::AccountId account);
   void release_private_world(core::AccountId account);
   void step(double dt);
@@ -121,6 +127,7 @@ class WorldRouter {
                                 std::string destination_point, std::string key,
                                 std::optional<core::Vec2> position, bool immediate);
   void update_termite_mounds();
+  void update_marks();
   struct TermiteMound {
     world::WorldInstance* source{};
     world::WorldInstance* interior{};
@@ -150,6 +157,16 @@ class WorldRouter {
   std::set<core::AccountId> retired_crystal_rooms_;
   std::map<core::AccountId, std::string> last_main_maps_;
   std::map<core::AccountId, std::string> selected_maps_;
+  std::function<bool(core::AccountId, double)> mark_handler_;
+  const core::WallClock* wall_clock_{};
+  std::map<core::AccountId, double> hel_deadlines_;
+  struct PendingMark {
+    world::WorldInstance* source{};
+    world::MarkRequest request;
+    double committed_until{};
+    double retry_at{};
+  };
+  std::map<core::AccountId, PendingMark> pending_marks_;
   std::map<std::pair<core::AccountId, std::string>, TransferOperation> operations_;
   // History preserves idempotent results; receipts only consult active transfers.
   // std::map keeps these operation addresses stable across history insertions.

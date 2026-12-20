@@ -1,0 +1,250 @@
+{
+  "schema": "world.hel-full-readers/1",
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "source": "reference/52618cae/client.wasm world reader f1568; component27/28 destinations cross-checked against evidence/entity/projection-fields.json",
+  "fullComponentReaders": [
+    {
+      "id": 1,
+      "members": [
+        {
+          "name": "health",
+          "type": "B"
+        },
+        {
+          "name": "shield",
+          "type": "B"
+        },
+        {
+          "name": "health_flags",
+          "type": "B"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "members": [
+        {
+          "name": "field_4",
+          "type": "varuint"
+        },
+        {
+          "name": "field_5",
+          "type": "varuint"
+        },
+        {
+          "name": "gaze",
+          "type": "B"
+        },
+        {
+          "name": "field_7",
+          "type": "B"
+        },
+        {
+          "name": "flower_flags",
+          "type": "varuint"
+        }
+      ],
+      "withoutExtended": true
+    },
+    {
+      "id": 3,
+      "members": [
+        {
+          "name": "petal_flags",
+          "type": "B"
+        },
+        {
+          "name": "petal_descriptor",
+          "type": "descriptor"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "members": [
+        {
+          "name": "radius_flags",
+          "type": "B"
+        },
+        {
+          "name": "radius",
+          "type": "f"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "members": [
+        {
+          "name": "slot_counter",
+          "type": "varuint"
+        },
+        {
+          "name": "slot_recharge",
+          "type": "varuint"
+        },
+        {
+          "name": "slot_health",
+          "type": "B"
+        },
+        {
+          "name": "slot_index",
+          "type": "B"
+        },
+        {
+          "name": "slot_flags",
+          "type": "B"
+        },
+        {
+          "name": "slot_petals",
+          "type": "I",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "members": [
+        {
+          "name": "render_layer",
+          "type": "B"
+        },
+        {
+          "name": "render_flags",
+          "type": "B"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "members": [
+        {
+          "name": "x",
+          "type": "f"
+        },
+        {
+          "name": "y",
+          "type": "f"
+        },
+        {
+          "name": "parent",
+          "type": "I"
+        },
+        {
+          "name": "angle",
+          "type": "H"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "members": [
+        {
+          "name": "loot_flags",
+          "type": "B"
+        },
+        {
+          "name": "loot_descriptor",
+          "type": "loot_descriptor"
+        },
+        {
+          "name": "loot_count",
+          "type": "varuint"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "members": [
+        {
+          "name": "mob_state",
+          "type": "B"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "members": [
+        {
+          "name": "effect_flags",
+          "type": "H"
+        }
+      ],
+      "withoutExtended": true
+    },
+    {
+      "id": 15,
+      "members": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "name_metadata",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "members": [
+        {
+          "name": "web_flags",
+          "type": "B"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "members": [
+        {
+          "name": "mob_descriptor",
+          "type": "descriptor"
+        },
+        {
+          "name": "mob_flags",
+          "type": "B"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "members": []
+    },
+    {
+      "id": 24,
+      "members": [
+        {
+          "name": "projectile_type",
+          "type": "varuint"
+        },
+        {
+          "name": "projectile_flags",
+          "type": "B"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "members": [
+        {
+          "name": "attached_source",
+          "type": "I"
+        },
+        {
+          "name": "petal_owner",
+          "type": "I"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "members": [
+        {
+          "name": "segment_leader",
+          "type": "I"
+        }
+      ]
+    }
+  ]
+}

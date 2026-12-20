@@ -76,7 +76,7 @@ void clear_petal_slots(LogicalSession& state, std::vector<std::uint32_t>& delete
 std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations& phases,
                                           bool include_region, PublishViews& views);
 std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& phases,
-                                       PublishViews& views);
+                                       PublishViews& views, std::vector<Bytes>& commands);
 
 void clear_entity_cache(LogicalSession& state);
 void collect_region_deletions(LogicalSession& state, std::vector<std::uint32_t>& deleted);

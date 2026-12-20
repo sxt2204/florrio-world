@@ -29,7 +29,8 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const original = fs.readFileSync(path.join(root, layout.source));
 assert.equal(sha(original), layout.wasmSha256);
 const exportsAdded = { ctor: 1514, world: 1568, dispatch: 2418, recipes: 761, profile: 2545,
-  mobDefinition: 484, petalInit: 429 };
+  mobDefinition: 484, petalInit: 429, mapEligible: 2007, mapKind: 802, drawEntity: 1558,
+  transformUpdate: 1251, interpolatedPosition: 2548 };
 function leb(value) {
   let rest = BigInt(value);
   const bytes = [];
@@ -169,6 +170,77 @@ async function run(name, fn) {
   samples.push({ name, ...await fn(), passed: true });
   console.log(name + ': passed');
 }
+await run('hel-beetle-native-instant-teleport', async () => {
+  const state = await make(), handle = 32769, owner = state.e.Qf(24900), out = state.e.Qf(16);
+  new Uint8Array(state.e.Nf.buffer).fill(0, owner, owner + 24900);
+  // Install the native command dispatcher's component owner, as the live world does.
+  view(state).setUint32(owner, state.world + 8, true);
+  view(state).setUint32(state.world + 1388, owner, true);
+  const time = milliseconds => {
+    // Existing original clock override; no Wasm function is patched.
+    view(state).setUint8(6236056, 1);
+    view(state).setFloat64(6236048, milliseconds, true);
+  };
+  time(1000);
+  enqueue(state, snapshot([full(handle)]));
+  const transform = get(state, pointer(state, handle) + 84);
+  const update = () => {
+    view(state).setUint8(transform + 56, 0); // start a new native transform update
+    state.e.probe_transformUpdate(transform);
+  };
+  const position = () => {
+    state.e.probe_interpolatedPosition(out, transform);
+    return [view(state).getFloat64(out, true), view(state).getFloat64(out + 8, true)];
+  };
+  update();
+  const initial = position();
+  time(1200);
+  enqueue(state, snapshot([sparse(handle, [[29, f32(1500)], [30, f32(1600)]])], 2));
+  update();
+  assert.deepEqual(position(), initial);
+  time(1260);
+  const ordinaryMidpoint = position();
+  assert.deepEqual(ordinaryMidpoint, [(initial[0] + 1500) / 2, (initial[1] + 1600) / 2]);
+  const command = fixture('hel_beetle_teleport', Buffer.concat([leb(spec.serverCommands.snap_transform),
+    u32(handle)]));
+  assert.equal(spec.serverCommands.snap_transform, 83);
+  const snap = (packet = command) => {
+    reader(state, packet);
+    state.e.probe_dispatch(state.world, state.scratch, 0);
+    assert.equal(get(state, state.scratch + 8), packet.length, 'Native snap consumes exactly one command');
+  };
+  snap();
+  const snappedDuringInterpolation = position();
+  assert.deepEqual(snappedDuringInterpolation, [1500, 1600]);
+  time(1320);
+  assert.deepEqual(position(), [1500, 1600]);
+  time(1400);
+  enqueue(state, snapshot([sparse(handle, [[29, f32(3100)], [30, f32(3200)]])], 3));
+  // A stale generation must not consume this entity's pending landing point.
+  snap(Buffer.concat([leb(83), u32(handle + 32768)]));
+  assert.equal(view(state).getUint8(transform + 168), 1);
+  assert.deepEqual(position(), [1500, 1600]);
+  snap();
+  const snappedPendingUpdate = position();
+  assert.deepEqual(snappedPendingUpdate, [3100, 3200]);
+  assert.equal(view(state).getUint8(transform + 168), 0);
+  assert.equal(view(state).getUint8(transform + 184), 0);
+  time(1460);
+  assert.deepEqual(position(), [3100, 3200]);
+  return { command: 83, nativeDispatcher: 2418, snapFunction: 2547,
+    ordinaryUpdateFunction: 1251, positionFunction: 2548, interpolationMilliseconds: 120,
+    initial, ordinaryMidpoint, snappedDuringInterpolation, snappedPendingUpdate,
+    sampleMillisecondsAfterSnap: 60, staleGenerationIgnored: true };
+});
+await run('original-hel-map-resource-kind', async () => {
+  const state = await make(), text = state.e.Qf(3), name = state.e.Qf(8);
+  new Uint8Array(state.e.Nf.buffer).set(Buffer.from('hel'), text);
+  view(state).setUint32(name, text, true);
+  view(state).setUint32(name + 4, 3, true);
+  const kind = state.e.probe_mapKind(name);
+  assert.equal(kind, 16);
+  return { name: 'hel', resourceKind: kind, resolver: 802 };
+});
 await run('original-assembler-recipe-order', async () => {
   const state = await make();
   state.e.probe_recipes(state.scratch);
@@ -246,6 +318,106 @@ await run('unique-petal-native-resolved-scalars', async () => {
     spawnMana: 72 }, exportedUniqueRows, originalExporterFunction: 7000,
     originalExportSha256: sha(Buffer.from(exportText)),
     archivedExportSha256: sha(Buffer.from(archivedText)) };
+});
+await run('gambler-domino-native-handle-faces', async () => {
+  const state = await make(), tableAddress = 4542400;
+  const packedTiles = [...new Uint8Array(state.e.Nf.buffer, tableAddress, 28)];
+  const expected = [];
+  for (let first = 0; first <= 6; ++first) {
+    for (let second = 0; second <= first; ++second) expected.push(first | second << 4);
+  }
+  assert.deepEqual(packedTiles, expected, 'Original double-six table keeps triangular native order');
+  const handles = new Map();
+  for (let handle = 32769; handles.size < 28; ++handle) {
+    const tile = ((handle & 32767) ^ (handle >>> 15)) % 28;
+    if (!handles.has(tile)) handles.set(tile, handle);
+  }
+  const context = state.e.Qf(272), system = state.world + layout.renderer.ownerOffset;
+  view(state).setUint32(state.world, state.world, true);
+  for (const [offset, value] of [[32, -10000], [36, -10000], [40, 20000], [44, 20000]]) {
+    view(state).setFloat32(system + offset, value, true);
+  }
+  const faces = [];
+  for (const [tile, handle] of [...handles].sort(([a], [b]) => a - b)) {
+    enqueue(state, snapshot([full(handle), sparse(handle, [
+      [17, byte(0)], [18, Buffer.from([102, 0])], [27, byte(3)], [28, byte(0)],
+    ])], tile + 1));
+    const entity = pointer(state, handle);
+    assert.equal(get(state, entity + 28), handle, 'Original ECS retains the full native face handle');
+    new Uint8Array(state.e.Nf.buffer).fill(0, context, context + 272);
+    for (const offset of [0, 12, 24, 36]) view(state).setFloat32(context + offset, 1, true);
+    view(state).setFloat64(context + 168, 1, true);
+    view(state).setUint32(layout.globals.canvasCommandBytes, 0, true);
+    state.e.probe_drawEntity(system, context, entity, 0);
+    const canvasCommandBytes = get(state, layout.globals.canvasCommandBytes);
+    assert(canvasCommandBytes > 0, 'Every native Domino face emits original canvas commands');
+    faces.push({ tile, handle, first: packedTiles[tile] & 15, second: packedTiles[tile] >>> 4,
+      canvasCommandBytes });
+  }
+  return { petalType: 102, originalRendererFunction: 2727, tableAddress, packedTiles, faces,
+    handleFormula: '(((handle & 32767) ^ (handle >>> 15)) % 28)',
+    damageRule: 'same-rarity maximum damage * first * second / 36' };
+});
+await run('hel-native-projectile-renderers-and-attachment', async () => {
+  const source = 32769, shot = 32770, results = [];
+  for (const [type, mobType, sourceFixture, shotFixture, attached] of [
+    [9, 61, 'hel_wasp_source', 'hel_wasp_missile_attached', true],
+    [10, 55, 'hel_beetle_source', 'hel_beetle_pentagram', false],
+  ]) {
+    const state = await make();
+    const mob = fixture(sourceFixture, sparse(source, [
+      [38, byte(0)], [61, Buffer.from([mobType, 0])], [62, byte(0)],
+    ]));
+    const record = fixture(shotFixture, sparse(shot, [
+      [88, leb(type)], [89, byte(0)], [100, u32(attached ? source : 0)], [101, u32(source)],
+    ]));
+    const style = type === 10 ? fixture('hel_beetle_pentagram_style', sparse(shot, [
+      [27, byte(7)], [28, byte(0)], [58, string('')], [59, string('')],
+    ])) : sparse(shot, [[27, byte(3)], [28, byte(0)]]);
+    enqueue(state, snapshot([full(source), mob, full(shot), style, record]));
+    const entity = pointer(state, shot), sourceEntity = pointer(state, source);
+    const projectile = get(state, entity + layout.entity.projectile);
+    assert(projectile, 'Original reader installs projectile component');
+    assert.equal(view(state).getUint8(projectile + layout.projectile.type), type);
+    assert.equal(view(state).getUint8(projectile + layout.projectile.flags), 0);
+    assert.equal(get(state, entity + layout.entity.petalOwner), sourceEntity);
+    assert.equal(get(state, entity + layout.entity.transformFollow), attached ? sourceEntity : 0);
+    const context = state.e.Qf(272), system = state.world + layout.renderer.ownerOffset;
+    // drawEntity follows the renderer owner's first pointer to optional view lists.
+    // This isolated world has no active views or target overlays.
+    view(state).setUint32(state.world, state.world, true);
+    new Uint8Array(state.e.Nf.buffer).fill(0, context, context + 272);
+    for (const offset of [0, 12, 24, 36]) view(state).setFloat32(context + offset, 1, true);
+    view(state).setFloat64(context + 168, 1, true);
+    for (const [offset, value] of [[32, -10000], [36, -10000], [40, 20000], [44, 20000]]) {
+      view(state).setFloat32(system + offset, value, true);
+    }
+    view(state).setUint32(layout.globals.canvasCommandBytes, 0, true);
+    state.e.probe_drawEntity(system, context, entity, 0);
+    const canvasCommandBytes = get(state, layout.globals.canvasCommandBytes);
+    assert(canvasCommandBytes > 0, 'Original draw emits native canvas commands');
+    const renderer = get(state, projectile + layout.projectile.renderer);
+    assert(renderer, 'Original projectile factory installs native renderer');
+    const vtable = get(state, renderer);
+    assert(vtable);
+    if (type === 10) {
+      const nativeStyle = get(state, entity + layout.entity.style);
+      assert.equal(view(state).getUint8(nativeStyle + layout.style.layer), 7);
+    } else {
+      const launched = fixture('hel_wasp_missile_launched', sparse(shot, [
+        [88, leb(9)], [89, byte(0)], [100, u32(0)], [101, u32(source)],
+      ]));
+      enqueue(state, snapshot([launched], 2));
+      assert.equal(get(state, entity + layout.entity.transformFollow), 0);
+      assert.equal(get(state, entity + layout.entity.petalOwner), sourceEntity);
+    }
+    results.push({ type, sourceMobType: mobType, attached, detachedAfterLaunch: type === 9,
+      layer: type === 10 ? 7 : 3, rendererVtable: vtable, canvasCommandBytes,
+      recordHex: record.toString('hex') });
+  }
+  assert.notEqual(results[0].rendererVtable, results[1].rendererVtable);
+  return { results, entityOffsets: { projectile: layout.entity.projectile,
+    owner: layout.entity.petalOwner, attachment: layout.entity.transformFollow } };
 });
 await run('npc-effect-flags-assembler-offer-and-clear', async () => {
   const state = await make(), handle = 32769;
@@ -373,6 +545,14 @@ if (fixtures) await run('npc-profile-native-account-state', async () => {
   assert.equal(data.getFloat64(5662320, true), 1800000200.25);
   assert.equal(data.getBigInt64(5662328, true), 50000000n);
   assert.equal(data.getUint8(5662336), 1);
+  assert.equal(data.getFloat64(layout.globals.restrictedUntil, true), 1800003600.25);
+  assert.equal(data.getUint8(layout.globals.restricted), 1);
+  const account = layout.globals.visitedMaps - 10436;
+  data.setUint8(layout.globals.visitedMaps, 31);
+  const eligible = now => Array.from({ length: 5 }, (_, selector) =>
+    state.e.probe_mapEligible(account, now, selector));
+  assert.deepEqual(eligible(1800003600.249), [0, 0, 0, 0, 1]);
+  assert.deepEqual(eligible(1800003600.25), [1, 1, 1, 1, 1]);
   const timestamps = [];
   for (let at = 5655584; at < 5662336; ++at) {
     const value = data.getFloat64(at, true);
@@ -388,11 +568,19 @@ if (fixtures) await run('npc-profile-native-account-state', async () => {
   assert.equal(view(state).getUint8(5661184), 0);
   assert.equal(view(state).getUint8(5661208), 0);
   assert.equal(view(state).getUint8(5662336), 0);
+  assert.equal(view(state).getUint8(layout.globals.restricted), 0);
+  view(state).setUint8(layout.globals.visitedMaps, 17);
+  assert.deepEqual(eligible(1800000000), [1, 0, 0, 0, 1]);
   return { timestamps, crystal: { timestampAddress: 5662320, timestamp: 1800000200.25,
-    debtAddress: 5662328, debt: '50000000', presenceAddress: 5662336 }, clearedPresence: [0, 0, 0] };
+    debtAddress: 5662328, debt: '50000000', presenceAddress: 5662336 },
+    hel: { timestampAddress: layout.globals.restrictedUntil, timestamp: 1800003600.25,
+      presenceAddress: layout.globals.restricted, clearedPresence: 0,
+      nativeEligibilityFunction: 2007, beforeExpiry: [0, 0, 0, 0, 1],
+      atExpiry: [1, 1, 1, 1, 1], clearedWithGardenAndHelVisited: [1, 0, 0, 0, 1] },
+    clearedPresence: [0, 0, 0] };
 });
 const report = { schemaVersion: 1, buildHash: spec.buildHash, wasmSha256: sha(original),
-  method: 'Original Wasm with export-section-only instrumentation. Native ECS, recipe initialization and reliable readers execute locally. No browser, live service, or main loop is run.',
+  method: 'Original Wasm with export-section-only instrumentation. Native ECS, transform interpolation and snap dispatch, Hel projectile canvas commands, recipe initialization and reliable readers execute locally. No browser, live service, or main loop is run.',
   exportsAdded, unchangedSections, importsInvoked, samples, cppWriterFixturesUsed: !!fixtures,
   limitations: ['skip-effects=1 verifies result payload parsing but does not execute UI animations.',
     'NPC panels are selected by original followed-player effect flags; rendering is validated separately.'],

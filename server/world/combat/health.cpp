@@ -300,7 +300,10 @@ bool WorldInstance::HealthPass::allied(const EntityProfile& first, const EntityP
   if (first.owner == second.owner) {
     return true;
   }
-  if (world.map_->map_id() != "hel" && world.map_->map_id() != "rift" &&
+  if (world.map_->map_id() == "hel") {
+    return false;
+  }
+  if (world.map_->map_id() != "rift" &&
       !(world.flower_appearance(first.owner_life) & 512u) &&
       !(world.flower_appearance(second.owner_life) & 512u)) {
     return true;

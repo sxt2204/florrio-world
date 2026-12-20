@@ -603,7 +603,8 @@ struct Client {
       } else if (tag == wire::protocol::profile::selected_map) {
         (void)extension.varuint();
       } else if (tag == wire::protocol::profile::trader_used_at ||
-                 tag == wire::protocol::profile::oracle_used_at) {
+                 tag == wire::protocol::profile::oracle_used_at ||
+                 tag == wire::protocol::profile::hel_until) {
         if (extension.u8()) {
           (void)extension.f64();
         }

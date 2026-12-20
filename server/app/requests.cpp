@@ -6,6 +6,7 @@
 #include "core/npc_rules.hpp"
 #include "wire/npc_projection.hpp"
 #include "wire/passkey.hpp"
+#include "wire/plinko_projection.hpp"
 #include "wire/projection.hpp"
 #include "wire/requests.hpp"
 
@@ -171,6 +172,32 @@ void Session::handle_request(const wire::ClientRequest& request, Feedback& feedb
     case client_command::unequip_to_inventory:
       handle_equipment(request, feedback);
       break;
+    case client_command::plinko: {
+      wire::Reader fields(request.payload);
+      const auto roll = fields.varuint();
+      const auto type = fields.varuint();
+      const int rarity = type ? fields.u8() : 0;
+      store::EconomyResult outcome;
+      // Plinko is also available from Hel's native home/inventory tabs. The
+      // assigned world, current logical session and transfer state are authoritative.
+      if (!sessions_.current(state_) || !state_->world ||
+          state_->world->map().map_id() != "hel" || state_->transfer_pending ||
+          state_->transfer_animation != LogicalSession::TransferAnimation::none ||
+          (sessions_.router_ && sessions_.router_->world_for(state_->account) != state_->world)) {
+        outcome.error = "plinko-requires-hel";
+      } else {
+        outcome = sessions_.guests_.plinko(
+            state_->identity, state_->operation_key(request.sequence), roll, type, rarity,
+            [&] { return std::uniform_int_distribution<std::uint32_t>(0, 65535)(sessions_.npc_random_); });
+      }
+      std::array<std::uint32_t, 10> payouts{};
+      if (outcome.committed && outcome.plinko_path && rarity >= 0 && rarity < 8)
+        payouts[static_cast<std::size_t>(rarity)] = outcome.produced;
+      feedback.send(wire::plinko_result_command(roll, outcome.plinko_path, payouts));
+      feedback.profile_changed = true;
+      if (!outcome.committed) feedback.reject(outcome.error);
+      break;
+    }
     case client_command::trade:
     case client_command::oracle_craft:
     case client_command::forge:

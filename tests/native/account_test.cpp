@@ -195,7 +195,7 @@ void migration(const std::filesystem::path& path) {
       "DROP TABLE bug_replies; DROP TABLE bug_rewards; DROP TABLE bug_reward_pool; DROP TABLE bug_reports;"
       "DROP TABLE spawn_area_overrides; DROP TABLE super_spawn_cooldowns; DROP TABLE world_settings; DROP TABLE starter_grant; DROP TABLE starter_grant_config;"
       "ALTER TABLE guests DROP COLUMN is_admin;"
-      "DROP TABLE account_passwords; DELETE FROM schema_migrations WHERE version>=15;"
+      "DROP TABLE account_passwords; DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=15;"
       "PRAGMA user_version=14;");
   {
     florr::store::Guests guests(path);
@@ -205,7 +205,7 @@ void migration(const std::filesystem::path& path) {
                 guests.register_account("NewAccount", "example-password").success &&
                 guests.world_settings().allow_guests &&
                 guests.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 34 &&
+                scalar(path, "PRAGMA user_version") == 35 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=15") == 1,
             "Schema 14 migration must preserve existing accounts without inventing passwords");
   }
@@ -264,13 +264,13 @@ void drop_settings_migration(const std::filesystem::path& path) {
       "ALTER TABLE world_settings DROP COLUMN initial_level;"
       "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
       "ALTER TABLE world_settings DROP COLUMN base_drop_multiplier;"
-      "DELETE FROM schema_migrations WHERE version>=18; PRAGMA user_version=17;");
+      "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=18; PRAGMA user_version=17;");
   {
     florr::store::Guests migrated(path);
     require(migrated.has_account(account) && migrated.is_admin(account) &&
                 migrated.world_settings().version == 1 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 1 &&
-                scalar(path, "PRAGMA user_version") == 34 &&
+                scalar(path, "PRAGMA user_version") == 35 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=18") == 1,
             "Schema 17 upgrades must default to 1x and preserve policy, version and accounts");
     require(migrated.admin_update_settings(account, 1, false, 4294967295LL).committed &&
@@ -297,7 +297,7 @@ void spawn_area_settings_migration(const std::filesystem::path& path) {
                 "ALTER TABLE world_settings DROP COLUMN daily_login_stars;"
                 "DROP TABLE locked_shop_offers; DROP TABLE locked_shops; DROP TABLE shop_offers; DROP TABLE shop_rotation;"
                 "DROP TABLE spawn_area_overrides; ALTER TABLE world_settings DROP COLUMN area_per_mob;"
-                "DELETE FROM schema_migrations WHERE version>=33; PRAGMA user_version=32;");
+                "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=33; PRAGMA user_version=32;");
   {
     Guests guests(path);
     const auto initial = guests.world_settings(true);
@@ -422,14 +422,14 @@ void squad_settings_migration(const std::filesystem::path& path) {
                 "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
                 "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
-                "DELETE FROM schema_migrations WHERE version>=26; PRAGMA user_version=25;");
+                "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=26; PRAGMA user_version=25;");
   {
     florr::store::Guests migrated(path);
     require(migrated.has_account(account) && migrated.squad_level_limit() == 20 &&
                 migrated.world_settings().squad_level_limit == 20 &&
                 migrated.world_settings().version == 3 && !migrated.world_settings().allow_guests &&
                 migrated.world_settings().base_drop_multiplier == 5 &&
-                scalar(path, "PRAGMA user_version") == 34 &&
+                scalar(path, "PRAGMA user_version") == 35 &&
                 scalar(path, "SELECT count(*) FROM schema_migrations WHERE version=26") == 1 &&
                 migrated.admin_update_settings(account, 3, false, 5, std::nullopt, 199).committed,
             "Schema 25 migration must seed the old limit and preserve policy, version and accounts");

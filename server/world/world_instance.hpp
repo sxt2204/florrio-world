@@ -86,6 +86,17 @@ struct MobDefeat {
   std::uint32_t experience;
 };
 
+struct HelScoreEntry {
+  core::AccountId account;
+  core::EntityId body;
+  std::string name;
+  std::uint64_t score{};
+};
+struct HelScoreboard {
+  std::uint32_t alive{};
+  std::vector<HelScoreEntry> leaders;
+};
+
 struct ChatEvent {
   enum class Kind { spawned, summoned, defeated, damage_done, revived, marked };
   Kind kind;
@@ -135,6 +146,21 @@ struct TransferPlayer {
   double undead_remaining{}, undead_duration{}, undead_unrevivable{};
   std::optional<std::size_t> undead_slot;
   double unrevivable_remaining{}, unrevivable_duration{};
+  // Restore a refused transfer in its source instance without carrying the
+  // completed Hel run's score into another map or a later return.
+  core::WorldInstanceId hel_score_instance;
+  std::uint64_t hel_score{};
+};
+
+// Simulation emits these only after a Mark finishes on its corpse. The owner
+// drains the queue after joining all map workers, before publishing transfers.
+struct MarkRequest {
+  core::AccountId account;
+  core::ConnectionId connection;
+  core::LifeId life;
+  core::AccountId source_account;
+  Rarity rarity{Rarity::common};
+  double confinement_seconds{};
 };
 
 // One authoritative world. Network callbacks enqueue work; step() applies the
@@ -176,6 +202,9 @@ class WorldInstance {
   [[nodiscard]] std::vector<ChatEvent> take_chat_events() {
     return std::exchange(chat_events_, {});
   }
+  [[nodiscard]] std::vector<MarkRequest> take_mark_requests() {
+    return std::exchange(mark_requests_, {});
+  }
   [[nodiscard]] std::deque<WorldEvent>::const_iterator events_after(std::uint64_t cursor) const;
   [[nodiscard]] const std::vector<DroppedItem>& drops() const { return drops_; }
   [[nodiscard]] std::uint64_t event_cursor() const { return event_sequence_; }
@@ -187,15 +216,21 @@ class WorldInstance {
     callback_dispatcher_ = std::move(dispatcher);
   }
   [[nodiscard]] std::vector<PetalStateView> petal_states() const;
+  [[nodiscard]] HelScoreboard hel_scoreboard() const;
   [[nodiscard]] std::array<PetalSlotStatus, active_loadout_slots>
   petal_slot_status(core::LifeId life) const;
   [[nodiscard]] const CombatRules& combat_rules() const { return combat_rules_; }
   [[nodiscard]] const WorldCatalog* catalog() const { return catalog_.get(); }
   [[nodiscard]] std::optional<TransferPlayer> transfer_snapshot(core::AccountId account) const;
+  [[nodiscard]] std::optional<TransferPlayer> mark_transfer_snapshot(
+      core::AccountId account, core::LifeId expected_life) const;
+  [[nodiscard]] std::optional<core::Vec2> available_mark_spawn(core::AccountId account);
+  bool mark_respawn(core::LifeId life, std::optional<core::Vec2> reserved = {});
   [[nodiscard]] bool can_receive_transfer(core::AccountId account, core::Vec2 position) const;
   [[nodiscard]] std::optional<core::Vec2> available_transfer_point(core::AccountId account,
                                                                    core::Vec2 position) const;
   bool detach_transfer(core::AccountId account, core::LifeId expected_life);
+  bool detach_mark_transfer(core::AccountId account, core::LifeId expected_life);
   bool accept_transfer(const TransferPlayer& player, core::Vec2 position);
   [[nodiscard]] const auto& termite_mound_ids() const { return termite_mound_ids_; }
   bool populate_termite_mound(Rarity rarity);
@@ -447,6 +482,7 @@ class WorldInstance {
   void equip_initial_petals(core::LifeId life);
   void recharge_petals(core::LifeId life);
   EntityProfile new_player_profile(core::AccountId account, core::LifeId life) const;
+  void start_hel_second_chance_cooldown(core::AccountId account);
   Loadout initial_loadout(core::AccountId account) const;
   void resize_loadout(core::AccountId account, std::size_t before, std::size_t after);
   void apply_pending_talents();
@@ -544,13 +580,14 @@ class WorldInstance {
   void heal_burst(PetalAction& action);
   void launch_petal(PetalAction& action);
   void summon_from_petal(PetalAction& action);
+  void corrupt_summoned_beetles(core::LifeId life);
   void update_contact_petal(PetalAction& action);
   void apply_lasers(const std::vector<core::EntityId>& laser_sources, double dt);
   void apply_radiation(std::vector<core::EntityId>& radiation_sources, double dt);
   void apply_petal_on_death(core::LifeId life);
   void apply_petal_on_hit(core::LifeId life);
   void explode_petal(core::EntityId entity, EntityProfile& petal, core::Vec2 position);
-  EntityProfile* ground_effect_target(EntityProfile& part, bool hostile);
+  EntityProfile* ground_effect_target(EntityProfile& part, const EntityProfile& source);
   void update_ground_petals(double dt);
   void refresh_web_slow();
   [[nodiscard]] const MobBehavior& behavior(Mob kind) const;
@@ -568,6 +605,7 @@ class WorldInstance {
   void provoke_mobs(core::EntityId source, core::AccountId owner, core::LifeId life, core::Vec2 pos,
                     double radius, bool force);
   void update_knockback(double dt);
+  [[nodiscard]] bool pvp_target(core::AccountId owner, const EntityProfile& target) const;
   [[nodiscard]] bool
   summon_target(const EntityProfile& summon, const EntityProfile& candidate,
                 std::map<core::AccountId, std::vector<core::AccountId>>& squads) const;
@@ -622,7 +660,10 @@ class WorldInstance {
   [[nodiscard]] std::uint32_t flower_appearance(core::LifeId life) const;
   void apply_fixture(std::string_view name);
   void rebuild_snapshot(bool bodies_only = false);
-  std::optional<core::Vec2> available_spawn(core::AccountId account = {}) const;
+  std::optional<core::Vec2> available_spawn(core::AccountId account = {});
+  std::optional<TransferPlayer> transfer_snapshot_impl(core::AccountId account,
+      core::LifeId expected_life, bool marked) const;
+  bool detach_transfer_impl(core::AccountId account, core::LifeId expected_life, bool marked);
   std::optional<core::Vec2> safe_near(core::Vec2 center, double radius,
                                       const MapShape* region = nullptr,
                                       core::EntityId ignore = {}) const;
@@ -702,6 +743,7 @@ class WorldInstance {
   std::deque<RescueRequest> rescue_queue_;
   std::map<core::LifeId, core::EntityId> sacrifice_mobs_;
   std::set<core::LifeId> marked_lives_;
+  std::vector<MarkRequest> mark_requests_;
   std::map<core::AccountId, double> unrevivable_until_;
   std::map<core::AccountId, double> unrevivable_duration_;
   void prevent_revival(core::AccountId account, double duration);
@@ -820,6 +862,7 @@ class WorldInstance {
     double ready_at{}, active_seconds{};
     core::LifeId revive_target;
     double revive_seconds{};
+    std::uint8_t card_suit{};
   };
   struct NpcState {
     NpcEquipment effective_equipment{};

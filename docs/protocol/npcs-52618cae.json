@@ -56,6 +56,7 @@
     "selected_map": 7,
     "trader_used_at": 8,
     "oracle_used_at": 9,
+    "hel_until": 13,
     "crystal_energy": 16
   },
   "profileReader": 2545,

@@ -1,0 +1,4206 @@
+{
+  "schema": "world.hel-mob-parameters/1",
+  "clientBuild": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "sources": {
+    "petals": {
+      "path": "reference/52618cae/exports/petals.jsonl",
+      "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549",
+      "records": 118,
+      "function": "_Util_GetPetals"
+    },
+    "mobs": {
+      "path": "reference/52618cae/exports/mobs.jsonl",
+      "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3",
+      "records": 73,
+      "function": "_Util_GetMobs"
+    },
+    "names": {
+      "path": "reference/52618cae/analysis/catalog-candidates.json",
+      "sha256": "d41c18a18dd438b11a84f44be02a25a8b10ca048958af002de978f7c5c5ec8c0"
+    }
+  },
+  "behaviorVersion": "2026-12-19-hel-recording",
+  "notes": [
+    "Displayed client statistics and drop base chances preserve the frozen client export.",
+    "Rarity deltas are shallowly merged before deriving values; rawStatus remains exported/empty.",
+    "Geometry and behavior include recording fits and local choices; see docs/protocol/hel-mobs.md.",
+    "The name-only Centipede body uses the head runtime statistics; its missing export stays explicit.",
+    "Square is a universal rare replacement; none was observed in the Hel recording."
+  ],
+  "mobs": [
+    {
+      "id": 18,
+      "sid": "square",
+      "catalogStatus": "exported",
+      "evidence": {
+        "source": "reference/52618cae/exports/mobs.jsonl",
+        "line": 15,
+        "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+      },
+      "simulation": {
+        "radius": 30.0
+      },
+      "drops": [
+        {
+          "baseChance": 1,
+          "type": 4
+        }
+      ],
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 35,
+            "damage": 10,
+            "armor": 1,
+            "exp": 1,
+            "attributes": {
+              "health": 35,
+              "damage": 10,
+              "armor": 1
+            },
+            "body": {
+              "health": 35,
+              "contact_damage": 10
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 131.25,
+            "damage": 30,
+            "armor": 2,
+            "exp": 1,
+            "attributes": {
+              "health": 131.25,
+              "damage": 30,
+              "armor": 2
+            },
+            "body": {
+              "health": 131.25,
+              "contact_damage": 30
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 472.5,
+            "damage": 90,
+            "armor": 7,
+            "exp": 1,
+            "attributes": {
+              "health": 472.5,
+              "damage": 90,
+              "armor": 7
+            },
+            "body": {
+              "health": 472.5,
+              "contact_damage": 90
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 1890,
+            "damage": 270,
+            "armor": 22,
+            "exp": 1,
+            "attributes": {
+              "health": 1890,
+              "damage": 270,
+              "armor": 22
+            },
+            "body": {
+              "health": 1890,
+              "contact_damage": 270
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 11340,
+            "damage": 810,
+            "armor": 65,
+            "exp": 1,
+            "attributes": {
+              "health": 11340,
+              "damage": 810,
+              "armor": 65
+            },
+            "body": {
+              "health": 11340,
+              "contact_damage": 810
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 110565,
+            "damage": 2430,
+            "armor": 194,
+            "exp": 1,
+            "attributes": {
+              "health": 110565,
+              "damage": 2430,
+              "armor": 194
+            },
+            "body": {
+              "health": 110565,
+              "contact_damage": 2430
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 5103000,
+            "damage": 7290,
+            "armor": 583,
+            "exp": 1,
+            "attributes": {
+              "health": 5103000,
+              "damage": 7290,
+              "armor": 583
+            },
+            "body": {
+              "health": 5103000,
+              "contact_damage": 7290
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 153090000,
+            "damage": 21870,
+            "armor": 583,
+            "exp": 1,
+            "attributes": {
+              "health": 153090000,
+              "damage": 21870,
+              "armor": 583
+            },
+            "body": {
+              "health": 153090000,
+              "contact_damage": 21870
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 918540032,
+            "damage": 65610,
+            "armor": 583,
+            "exp": 1,
+            "attributes": {
+              "health": 918540032,
+              "damage": 65610,
+              "armor": 583
+            },
+            "body": {
+              "health": 918540032,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 918540032,
+            "damage": 65610,
+            "armor": 583,
+            "exp": 1,
+            "attributes": {
+              "health": 918540032,
+              "damage": 65610,
+              "armor": 583
+            },
+            "body": {
+              "health": 918540032,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        }
+      ],
+      "behavior": {
+        "aggro": "passive",
+        "idle": "drift",
+        "pursuit": "none",
+        "speedClass": "very_slow",
+        "family": "square",
+        "summary": "Extremely rare passive drifter that can replace any mob spawn and always drops a Common Square petal.",
+        "notes": "The Square drifts slowly while rotating and only changes direction when it collides with a wall, and it never leaves this passive state even under Uranium, Honey or Light Bulb. It has a 0.001% (1 in 100,000) chance to replace any mob spawn anywhere a mob can spawn, which makes finding one far harder than killing it. It always drops a Common Square petal at every rarity and gives the same XP at every rarity.",
+        "evidence": [
+          "reference/wiki/en/mobs/Square_(Mob).md",
+          "reference/wiki/zh/mobs/正方形（生物）.md"
+        ],
+        "unknowns": [
+          "the zh page quotes the spawn chance as 0.0001%, ten times rarer than the English 0.001%",
+          "rotation speed and drift speed are not stated numerically"
+        ]
+      }
+    },
+    {
+      "id": 55,
+      "sid": "beetle_hel",
+      "catalogStatus": "exported",
+      "evidence": {
+        "source": "reference/52618cae/exports/mobs.jsonl",
+        "line": 51,
+        "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+      },
+      "simulation": {
+        "radius": 40.0
+      },
+      "drops": [
+        {
+          "baseChance": 0.1,
+          "type": 67
+        },
+        {
+          "baseChance": 0.02,
+          "type": 16
+        },
+        {
+          "baseChance": 0.01,
+          "type": 61
+        }
+      ],
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 150,
+            "damage": 30,
+            "armor": 1,
+            "exp": 1,
+            "attributes": {
+              "health": 150,
+              "damage": 30,
+              "armor": 1
+            },
+            "body": {
+              "health": 150,
+              "contact_damage": 30
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 562.5,
+            "damage": 90,
+            "armor": 2,
+            "exp": 1,
+            "attributes": {
+              "health": 562.5,
+              "damage": 90,
+              "armor": 2
+            },
+            "body": {
+              "health": 562.5,
+              "contact_damage": 90
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 2025,
+            "damage": 270,
+            "armor": 7,
+            "exp": 3,
+            "attributes": {
+              "health": 2025,
+              "damage": 270,
+              "armor": 7
+            },
+            "body": {
+              "health": 2025,
+              "contact_damage": 270
+            }
+          },
+          "properties": {
+            "exp": 3
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 8100,
+            "damage": 810,
+            "armor": 22,
+            "exp": 18,
+            "attributes": {
+              "health": 8100,
+              "damage": 810,
+              "armor": 22
+            },
+            "body": {
+              "health": 8100,
+              "contact_damage": 810
+            }
+          },
+          "properties": {
+            "exp": 18
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 48600,
+            "damage": 2430,
+            "armor": 65,
+            "exp": 165,
+            "attributes": {
+              "health": 48600,
+              "damage": 2430,
+              "armor": 65
+            },
+            "body": {
+              "health": 48600,
+              "contact_damage": 2430
+            }
+          },
+          "properties": {
+            "exp": 165
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 473850,
+            "damage": 7290,
+            "armor": 194,
+            "exp": 2461,
+            "attributes": {
+              "health": 473850,
+              "damage": 7290,
+              "armor": 194
+            },
+            "body": {
+              "health": 473850,
+              "contact_damage": 7290
+            }
+          },
+          "properties": {
+            "exp": 2461
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 21870000,
+            "damage": 21870,
+            "armor": 583,
+            "exp": 74802,
+            "attributes": {
+              "health": 21870000,
+              "damage": 21870,
+              "armor": 583
+            },
+            "body": {
+              "health": 21870000,
+              "contact_damage": 21870
+            }
+          },
+          "properties": {
+            "exp": 74802
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 656099968,
+            "damage": 65610,
+            "armor": 583,
+            "exp": 4836146,
+            "attributes": {
+              "health": 656099968,
+              "damage": 65610,
+              "armor": 583
+            },
+            "body": {
+              "health": 656099968,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "exp": 4836146
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 3936600064,
+            "damage": 196830,
+            "armor": 583,
+            "exp": 4836146,
+            "attributes": {
+              "health": 3936600064,
+              "damage": 196830,
+              "armor": 583
+            },
+            "body": {
+              "health": 3936600064,
+              "contact_damage": 196830
+            }
+          },
+          "properties": {
+            "exp": 4836146
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 3936600064,
+            "damage": 196830,
+            "armor": 583,
+            "exp": 4836146,
+            "attributes": {
+              "health": 3936600064,
+              "damage": 196830,
+              "armor": 583
+            },
+            "body": {
+              "health": 3936600064,
+              "contact_damage": 196830
+            }
+          },
+          "properties": {
+            "exp": 4836146
+          }
+        }
+      ],
+      "behavior": {
+        "aggro": "aggressive",
+        "idle": "wander",
+        "pursuit": "teleport",
+        "speedClass": "moderately_fast",
+        "family": "beetle",
+        "summary": "Hel-exclusive Beetle that chases at moderately fast speed and periodically teleports onto its target, telegraphed by a pulsing pentagram.",
+        "notes": "It stays passive until it spots a player, then chases and turns very slowly, so its charges are wide. While aggressive it periodically teleports to its target's position, and a red pulsing pentagram appears at the destination before the teleport happens, which is the only warning the player gets. It aims the pentagram where the target is going to be, not where it currently is. Hel recording stable chase cohorts cluster near360 units/s and healthy chasing angular velocity has a1.4rad/s upper plateau. Native warning projectile10 uses render layer7, radius equal to the Beetle, a stationary world transform and the Beetle owner handle; its first-visible to health-zero delay reaches1.244652s, supporting the1.25s windup fit. The sampled destination remains fixed until resolution. Cadence5s, range3200, prediction1.25s and aggression/response defaults are LOCAL-CHOICE, not recovered server constants. Healthy state0 motion (70682 pairs) has median34.625, p90 115.65 and p99 124.97units/s. Stable-window-only selection overrepresented chase-transition tails. Idle120 with pause0.3 and turn intervals1.2..3.5s is LOCAL-CHOICE tuning consistent with the upper quiet-state motion and pauses, not a recovered idle constant.",
+        "evidence": [
+          "reference/wiki/en/mobs/Hel_Beetle.md",
+          "data/local/recording/Hel",
+          "docs/protocol/evidence/hel-mob-audit.json",
+          "reference/52618cae/exports/mobs.jsonl"
+        ],
+        "unknowns": [
+          "teleport repeat interval, range, target-prediction horizon and target identity are not identified by the recording; configured values are local choices",
+          "whether damage or aggro loss cancels an already visible warning; reconstruction commits the sampled destination",
+          "idle turning, movement response and aggression radii remain local choices"
+        ],
+        "mechanics": {
+          "teleportRange": 3200,
+          "teleportPredictionSeconds": 1.25,
+          "teleportWindupSeconds": 1.25,
+          "idleTurnRate": 1.4,
+          "pursuitTurnRate": 1.4,
+          "aggroRadiusRarityScale": 1.3,
+          "chaseSpeed": 360,
+          "idleSpeed": 120,
+          "aggroRadius": 900,
+          "movementResponse": 10,
+          "wanderPauseChance": 0.3,
+          "wanderMinSeconds": 1.2,
+          "wanderMaxSeconds": 3.5,
+          "teleportInterval": 5
+        }
+      }
+    },
+    {
+      "id": 58,
+      "sid": "spider_hel",
+      "catalogStatus": "exported",
+      "evidence": {
+        "source": "reference/52618cae/exports/mobs.jsonl",
+        "line": 53,
+        "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+      },
+      "simulation": {
+        "radius": 17.0
+      },
+      "drops": [
+        {
+          "baseChance": 0.1,
+          "type": 76
+        },
+        {
+          "baseChance": 0.01,
+          "type": 61
+        },
+        {
+          "baseChance": 0.01,
+          "type": 43
+        }
+      ],
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 150,
+            "damage": 15,
+            "armor": 1,
+            "exp": 1,
+            "attributes": {
+              "health": 150,
+              "damage": 15,
+              "armor": 1,
+              "poison": [
+                80,
+                30
+              ],
+              "poison_total": 80,
+              "poison_per_second": 30,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 150,
+              "contact_damage": 15
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 562.5,
+            "damage": 45,
+            "armor": 2,
+            "exp": 1,
+            "attributes": {
+              "health": 562.5,
+              "damage": 45,
+              "armor": 2,
+              "poison": [
+                240,
+                90
+              ],
+              "poison_total": 240,
+              "poison_per_second": 90,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 562.5,
+              "contact_damage": 45
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 2025,
+            "damage": 135,
+            "armor": 7,
+            "exp": 2,
+            "attributes": {
+              "health": 2025,
+              "damage": 135,
+              "armor": 7,
+              "poison": [
+                720,
+                270
+              ],
+              "poison_total": 720,
+              "poison_per_second": 270,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 2025,
+              "contact_damage": 135
+            }
+          },
+          "properties": {
+            "exp": 2
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 8100,
+            "damage": 405,
+            "armor": 22,
+            "exp": 14,
+            "attributes": {
+              "health": 8100,
+              "damage": 405,
+              "armor": 22,
+              "poison": [
+                2160,
+                810
+              ],
+              "poison_total": 2160,
+              "poison_per_second": 810,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 8100,
+              "contact_damage": 405
+            }
+          },
+          "properties": {
+            "exp": 14
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 48600,
+            "damage": 1215,
+            "armor": 65,
+            "exp": 130,
+            "attributes": {
+              "health": 48600,
+              "damage": 1215,
+              "armor": 65,
+              "poison": [
+                6480,
+                2430
+              ],
+              "poison_total": 6480,
+              "poison_per_second": 2430,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 48600,
+              "contact_damage": 1215
+            }
+          },
+          "properties": {
+            "exp": 130
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 473850,
+            "damage": 3645,
+            "armor": 194,
+            "exp": 1976,
+            "attributes": {
+              "health": 473850,
+              "damage": 3645,
+              "armor": 194,
+              "poison": [
+                19440,
+                7290
+              ],
+              "poison_total": 19440,
+              "poison_per_second": 7290,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 473850,
+              "contact_damage": 3645
+            }
+          },
+          "properties": {
+            "exp": 1976
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 21870000,
+            "damage": 10935,
+            "armor": 583,
+            "exp": 67173,
+            "attributes": {
+              "health": 21870000,
+              "damage": 10935,
+              "armor": 583,
+              "poison": [
+                58320,
+                21870
+              ],
+              "poison_total": 58320,
+              "poison_per_second": 21870,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 21870000,
+              "contact_damage": 10935
+            }
+          },
+          "properties": {
+            "exp": 67173
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 656099968,
+            "damage": 32805,
+            "armor": 583,
+            "exp": 4451690,
+            "attributes": {
+              "health": 656099968,
+              "damage": 32805,
+              "armor": 583,
+              "poison": [
+                174960,
+                65610
+              ],
+              "poison_total": 174960,
+              "poison_per_second": 65610,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 656099968,
+              "contact_damage": 32805
+            }
+          },
+          "properties": {
+            "exp": 4451690
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 3936600064,
+            "damage": 98415,
+            "armor": 583,
+            "exp": 4451690,
+            "attributes": {
+              "health": 3936600064,
+              "damage": 98415,
+              "armor": 583,
+              "poison": [
+                524880,
+                196830
+              ],
+              "poison_total": 524880,
+              "poison_per_second": 196830,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 3936600064,
+              "contact_damage": 98415
+            }
+          },
+          "properties": {
+            "exp": 4451690
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 3936600064,
+            "damage": 98415,
+            "armor": 583,
+            "exp": 4451690,
+            "attributes": {
+              "health": 3936600064,
+              "damage": 98415,
+              "armor": 583,
+              "poison": [
+                524880,
+                196830
+              ],
+              "poison_total": 524880,
+              "poison_per_second": 196830,
+              "poison_duration_seconds": 2.6666666666666665
+            },
+            "body": {
+              "health": 3936600064,
+              "contact_damage": 98415
+            }
+          },
+          "properties": {
+            "exp": 4451690
+          }
+        }
+      ],
+      "behavior": {
+        "aggro": "aggressive",
+        "idle": "wander",
+        "pursuit": "direct",
+        "speedClass": "moderately_fast",
+        "abilities": [
+          {
+            "kind": "poison_contact",
+            "poison": true
+          },
+          {
+            "kind": "web_trail",
+            "interval": 2.5,
+            "duration": 10,
+            "minRarity": "legendary"
+          }
+        ],
+        "defenses": [
+          "immune_web"
+        ],
+        "family": "spider",
+        "summary": "Hel-exclusive Spider that poisons on contact, is immune to webs and lays its own web trail from Legendary upward.",
+        "notes": "It chases directly and its aggression range is far larger than other aggressive mobs, seeing players from a long distance even through Poo. Contact inflicts Poison worth twice the normal Spider's amount and lasting slightly longer, listed as a total with a per-second rate (80 total / 30 per second at Common). It ignores Web and Electric Web entirely, receives no slowdown and no damage from them, and from Legendary upward it leaves a web trail as it moves; a Super+ Hel Spider periodically stops to rotate in place before laying an extremely large web. Hel recording confirms336 units/s through Epic and420 from Legendary, native ground web_flags0 on render layer2/render_flags8, web radius0.7 of the source and a roughly10s live duration. Repeated first-visible births cluster near0.6s; configured cadence0.6s is a fit. The Super giant-web animation and timings are wiki-backed behavior with LOCAL-CHOICE numeric defaults because no Super is present in this capture. Healthy state0 observations include long slow/paused trajectories (14133 adjacent pairs, median31.5157, p90 113.53units/s); the few stable windows near336 are chase-transition tails and do not identify idle cruise. The configured idle120/pause0.3/turn interval1.2..3.5s is a LOCAL-CHOICE slow-wander model.",
+        "evidence": [
+          "reference/wiki/en/mobs/Hel_Spider.md",
+          "data/local/recording/Hel",
+          "docs/protocol/evidence/hel-mob-audit.json",
+          "reference/52618cae/exports/mobs.jsonl"
+        ],
+        "unknowns": [
+          "Super+ giant web radius, spin/windup/cooldown and its distribution are not observed (recording contains only Common–Ultra); configured defaults are local choices",
+          "exact aggression radius and response remain local choices; wiki establishes exceptionally long sight",
+          "idle cruise and pause/turn distribution are not identified; idle120 and pause/turn defaults are local choices consistent with slow/paused wiki behavior"
+        ],
+        "mechanics": {
+          "highRarityChaseSpeed": 420,
+          "aggroRadiusRarityScale": 1.3,
+          "chaseSpeed": 336,
+          "idleSpeed": 120,
+          "aggroRadius": 1500,
+          "movementResponse": 10,
+          "wanderPauseChance": 0.3,
+          "wanderMinSeconds": 1.2,
+          "wanderMaxSeconds": 3.5,
+          "specialWindupSeconds": 0.3,
+          "specialSpinSeconds": 1.5,
+          "specialIntervalSeconds": 8,
+          "specialSpinTurns": 3,
+          "giantWebRadius": 500,
+          "giantWebLifetime": 10,
+          "webTrailIntervalSeconds": 0.6,
+          "webRadiusScale": 0.7
+        }
+      }
+    },
+    {
+      "id": 59,
+      "sid": "centipede_hel",
+      "catalogStatus": "exported",
+      "evidence": {
+        "source": "reference/52618cae/exports/mobs.jsonl",
+        "line": 54,
+        "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+      },
+      "simulation": {
+        "radius": 41.25,
+        "radiusMin": 27.5,
+        "radiusMax": 55.0
+      },
+      "drops": [
+        {
+          "baseChance": 0.01,
+          "type": 102
+        },
+        {
+          "baseChance": 0.001,
+          "type": 61
+        }
+      ],
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 50,
+            "damage": 30,
+            "armor": 1,
+            "exp": 1,
+            "attributes": {
+              "health": 50,
+              "damage": 30,
+              "armor": 1
+            },
+            "body": {
+              "health": 50,
+              "contact_damage": 30
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 187.5,
+            "damage": 90,
+            "armor": 2,
+            "exp": 1,
+            "attributes": {
+              "health": 187.5,
+              "damage": 90,
+              "armor": 2
+            },
+            "body": {
+              "health": 187.5,
+              "contact_damage": 90
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 675,
+            "damage": 270,
+            "armor": 7,
+            "exp": 1,
+            "attributes": {
+              "health": 675,
+              "damage": 270,
+              "armor": 7
+            },
+            "body": {
+              "health": 675,
+              "contact_damage": 270
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 2700,
+            "damage": 810,
+            "armor": 22,
+            "exp": 3,
+            "attributes": {
+              "health": 2700,
+              "damage": 810,
+              "armor": 22
+            },
+            "body": {
+              "health": 2700,
+              "contact_damage": 810
+            }
+          },
+          "properties": {
+            "exp": 3
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 16200,
+            "damage": 2430,
+            "armor": 65,
+            "exp": 26,
+            "attributes": {
+              "health": 16200,
+              "damage": 2430,
+              "armor": 65
+            },
+            "body": {
+              "health": 16200,
+              "contact_damage": 2430
+            }
+          },
+          "properties": {
+            "exp": 26
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 157950,
+            "damage": 7290,
+            "armor": 194,
+            "exp": 386,
+            "attributes": {
+              "health": 157950,
+              "damage": 7290,
+              "armor": 194
+            },
+            "body": {
+              "health": 157950,
+              "contact_damage": 7290
+            }
+          },
+          "properties": {
+            "exp": 386
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 7290000,
+            "damage": 21870,
+            "armor": 583,
+            "exp": 10108,
+            "attributes": {
+              "health": 7290000,
+              "damage": 21870,
+              "armor": 583
+            },
+            "body": {
+              "health": 7290000,
+              "contact_damage": 21870
+            }
+          },
+          "properties": {
+            "exp": 10108
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 218700000,
+            "damage": 65610,
+            "armor": 583,
+            "exp": 613144,
+            "attributes": {
+              "health": 218700000,
+              "damage": 65610,
+              "armor": 583
+            },
+            "body": {
+              "health": 218700000,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "exp": 613144
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 1312199936,
+            "damage": 196830,
+            "armor": 583,
+            "exp": 613144,
+            "attributes": {
+              "health": 1312199936,
+              "damage": 196830,
+              "armor": 583
+            },
+            "body": {
+              "health": 1312199936,
+              "contact_damage": 196830
+            }
+          },
+          "properties": {
+            "exp": 613144
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 1312199936,
+            "damage": 196830,
+            "armor": 583,
+            "exp": 613144,
+            "attributes": {
+              "health": 1312199936,
+              "damage": 196830,
+              "armor": 583
+            },
+            "body": {
+              "health": 1312199936,
+              "contact_damage": 196830
+            }
+          },
+          "properties": {
+            "exp": 613144
+          }
+        }
+      ],
+      "behavior": {
+        "aggro": "aggressive",
+        "idle": "wander",
+        "pursuit": "direct",
+        "speedClass": "moderately_fast",
+        "family": "centipede",
+        "summary": "Hel-exclusive centipede with ten total segments, randomized per-segment sizes and a fast chasing head.",
+        "notes": "Only the head has aggro behaviour: when a player, friendly unit or Uranium enters its aggression range the whole chain chases at a moderately fast speed, while each body segment simply follows the head or the segment ahead of it. A chain is ten segments (the stat table lists every value x10), the size of each segment is randomized even within one chain, and a Common-Rare Hel Centipede can rarely spawn as a massive one with up to 50 segments. Destroying a middle segment splits the chain into two Hel Centipedes, and a Pincer only slows the whole chain when it hits the head segment. Hel recording has six complete ten-entity chains (one head plus nine bodies) and a partial three-entity chain; the neutral owner sentinel is excluded from chain counts. Stable idle/chase cohorts support25/420 units/s. LOCAL-CHOICE massive-variant chance1% and uniform total length11..50 implement the wiki qualitative rare variant without claiming its original probability.",
+        "evidence": [
+          "reference/wiki/en/mobs/Hel_Centipede.md",
+          "data/local/recording/Hel",
+          "docs/protocol/evidence/hel-mob-audit.json",
+          "reference/52618cae/exports/mobs.jsonl"
+        ],
+        "unknowns": [
+          "exact aggression radius and split-tail target retention",
+          "massive variant probability and length distribution are not measured; reconstruction uses1% with uniform11..50 total segments at Common–Rare",
+          "rounded27.5..55 radius bounds and uniform per-segment sampling are a local fit"
+        ],
+        "segments": {
+          "bodySid": "centipede_hel_body",
+          "count": 10
+        },
+        "mechanics": {
+          "massiveSegmentChance": 0.01,
+          "massiveSegmentMax": 50,
+          "aggroRadiusRarityScale": 1.3,
+          "chaseSpeed": 420,
+          "idleSpeed": 25,
+          "aggroRadius": 700,
+          "wanderPauseChance": 0
+        }
+      }
+    },
+    {
+      "id": 60,
+      "sid": "centipede_hel_body",
+      "catalogStatus": "name-only",
+      "evidence": {
+        "source": "reference/52618cae/analysis/catalog-candidates.json",
+        "line": 334,
+        "wasmFileOffset": 6009702
+      },
+      "simulation": {
+        "radius": 41.25,
+        "radiusMin": 27.5,
+        "radiusMax": 55.0
+      },
+      "drops": [
+        {
+          "baseChance": 0.01,
+          "type": 102
+        },
+        {
+          "baseChance": 0.001,
+          "type": 61
+        }
+      ],
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 50,
+            "damage": 30,
+            "armor": 1,
+            "exp": 1,
+            "attributes": {
+              "health": 50,
+              "damage": 30,
+              "armor": 1
+            },
+            "body": {
+              "health": 50,
+              "contact_damage": 30
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 187.5,
+            "damage": 90,
+            "armor": 2,
+            "exp": 1,
+            "attributes": {
+              "health": 187.5,
+              "damage": 90,
+              "armor": 2
+            },
+            "body": {
+              "health": 187.5,
+              "contact_damage": 90
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 675,
+            "damage": 270,
+            "armor": 7,
+            "exp": 1,
+            "attributes": {
+              "health": 675,
+              "damage": 270,
+              "armor": 7
+            },
+            "body": {
+              "health": 675,
+              "contact_damage": 270
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 2700,
+            "damage": 810,
+            "armor": 22,
+            "exp": 3,
+            "attributes": {
+              "health": 2700,
+              "damage": 810,
+              "armor": 22
+            },
+            "body": {
+              "health": 2700,
+              "contact_damage": 810
+            }
+          },
+          "properties": {
+            "exp": 3
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 16200,
+            "damage": 2430,
+            "armor": 65,
+            "exp": 26,
+            "attributes": {
+              "health": 16200,
+              "damage": 2430,
+              "armor": 65
+            },
+            "body": {
+              "health": 16200,
+              "contact_damage": 2430
+            }
+          },
+          "properties": {
+            "exp": 26
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 157950,
+            "damage": 7290,
+            "armor": 194,
+            "exp": 386,
+            "attributes": {
+              "health": 157950,
+              "damage": 7290,
+              "armor": 194
+            },
+            "body": {
+              "health": 157950,
+              "contact_damage": 7290
+            }
+          },
+          "properties": {
+            "exp": 386
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 7290000,
+            "damage": 21870,
+            "armor": 583,
+            "exp": 10108,
+            "attributes": {
+              "health": 7290000,
+              "damage": 21870,
+              "armor": 583
+            },
+            "body": {
+              "health": 7290000,
+              "contact_damage": 21870
+            }
+          },
+          "properties": {
+            "exp": 10108
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 218700000,
+            "damage": 65610,
+            "armor": 583,
+            "exp": 613144,
+            "attributes": {
+              "health": 218700000,
+              "damage": 65610,
+              "armor": 583
+            },
+            "body": {
+              "health": 218700000,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "exp": 613144
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 1312199936,
+            "damage": 196830,
+            "armor": 583,
+            "exp": 613144,
+            "attributes": {
+              "health": 1312199936,
+              "damage": 196830,
+              "armor": 583
+            },
+            "body": {
+              "health": 1312199936,
+              "contact_damage": 196830
+            }
+          },
+          "properties": {
+            "exp": 613144
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 1312199936,
+            "damage": 196830,
+            "armor": 583,
+            "exp": 613144,
+            "attributes": {
+              "health": 1312199936,
+              "damage": 196830,
+              "armor": 583
+            },
+            "body": {
+              "health": 1312199936,
+              "contact_damage": 196830
+            }
+          },
+          "properties": {
+            "exp": 613144
+          }
+        }
+      ],
+      "behavior": {
+        "aggro": "aggressive",
+        "idle": "wander",
+        "pursuit": "segment",
+        "speedClass": "moderately_fast",
+        "family": "centipede",
+        "summary": "Follower segment of the Hel Centipede; has no AI of its own and simply trails the segment in front of it.",
+        "notes": "A body segment never targets anything: it follows the head or the segment it is attached to, and only inherits the chain's moderately fast chase speed once the head is provoked. Segments have no spawn-location check of their own, so one can appear on top of another entity, but a segment that would spawn inside a wall is simply not created. Damaging a middle segment splits the chain, while hitting the head with a Pincer slows every segment. Native full component28 gives the predecessor handle; component27 petal_owner gives the chain head. Six observed complete groups contain one head and nine bodies. Local reconstruction promotes the surviving trailing segment on a middle split and skips wall-blocked body placements.",
+        "evidence": [
+          "reference/wiki/en/mobs/Hel_Centipede.md",
+          "data/local/recording/Hel",
+          "docs/protocol/evidence/hel-mob-audit.json",
+          "reference/52618cae/exports/mobs.jsonl"
+        ],
+        "unknowns": [
+          "whether a severed tail retains its previous target",
+          "rounded variable-radius bounds/distribution are local fits"
+        ],
+        "mechanics": {
+          "chaseSpeed": 420,
+          "idleSpeed": 25
+        }
+      },
+      "statParentId": 59,
+      "sourceRawStatus": "missing",
+      "inheritance": "Runtime body statistics and drops inherit the head; the client has no separate exported body record."
+    },
+    {
+      "id": 61,
+      "sid": "wasp_hel",
+      "catalogStatus": "exported",
+      "evidence": {
+        "source": "reference/52618cae/exports/mobs.jsonl",
+        "line": 55,
+        "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+      },
+      "simulation": {
+        "radius": 30.0
+      },
+      "drops": [
+        {
+          "baseChance": 0.75,
+          "type": 9
+        },
+        {
+          "baseChance": 0.1,
+          "type": 75
+        },
+        {
+          "baseChance": 0.01,
+          "type": 61
+        }
+      ],
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 60,
+            "damage": 50,
+            "armor": 1,
+            "exp": 1,
+            "attributes": {
+              "health": 60,
+              "damage": 50,
+              "armor": 1,
+              "missile_health": 2.5,
+              "missile_damage": 5
+            },
+            "body": {
+              "health": 60,
+              "contact_damage": 50
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 225,
+            "damage": 150,
+            "armor": 2,
+            "exp": 2,
+            "attributes": {
+              "health": 225,
+              "damage": 150,
+              "armor": 2,
+              "missile_health": 12.5,
+              "missile_damage": 15
+            },
+            "body": {
+              "health": 225,
+              "contact_damage": 150
+            }
+          },
+          "properties": {
+            "exp": 2
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 810,
+            "damage": 450,
+            "armor": 7,
+            "exp": 7,
+            "attributes": {
+              "health": 810,
+              "damage": 450,
+              "armor": 7,
+              "missile_health": 62.5,
+              "missile_damage": 45
+            },
+            "body": {
+              "health": 810,
+              "contact_damage": 450
+            }
+          },
+          "properties": {
+            "exp": 7
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 3240,
+            "damage": 1350,
+            "armor": 22,
+            "exp": 54,
+            "attributes": {
+              "health": 3240,
+              "damage": 1350,
+              "armor": 22,
+              "missile_health": 312.5,
+              "missile_damage": 135
+            },
+            "body": {
+              "health": 3240,
+              "contact_damage": 1350
+            }
+          },
+          "properties": {
+            "exp": 54
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 19440,
+            "damage": 4050,
+            "armor": 65,
+            "exp": 503,
+            "attributes": {
+              "health": 19440,
+              "damage": 4050,
+              "armor": 65,
+              "missile_health": 1562.5,
+              "missile_damage": 405
+            },
+            "body": {
+              "health": 19440,
+              "contact_damage": 4050
+            }
+          },
+          "properties": {
+            "exp": 503
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 189540,
+            "damage": 12150,
+            "armor": 194,
+            "exp": 6198,
+            "attributes": {
+              "health": 189540,
+              "damage": 12150,
+              "armor": 194,
+              "missile_health": 7812.5,
+              "missile_damage": 1215
+            },
+            "body": {
+              "health": 189540,
+              "contact_damage": 12150
+            }
+          },
+          "properties": {
+            "exp": 6198
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 8748000,
+            "damage": 36450,
+            "armor": 583,
+            "exp": 271006,
+            "attributes": {
+              "health": 8748000,
+              "damage": 36450,
+              "armor": 583,
+              "missile_health": 39062.5,
+              "missile_damage": 3645
+            },
+            "body": {
+              "health": 8748000,
+              "contact_damage": 36450
+            }
+          },
+          "properties": {
+            "exp": 271006
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 262440000,
+            "damage": 109350,
+            "armor": 583,
+            "exp": 13504331,
+            "attributes": {
+              "health": 262440000,
+              "damage": 109350,
+              "armor": 583,
+              "missile_health": 195312.5,
+              "missile_damage": 10935
+            },
+            "body": {
+              "health": 262440000,
+              "contact_damage": 109350
+            }
+          },
+          "properties": {
+            "exp": 13504331
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 1574640000,
+            "damage": 328050,
+            "armor": 583,
+            "exp": 13504331,
+            "attributes": {
+              "health": 1574640000,
+              "damage": 328050,
+              "armor": 583,
+              "missile_health": 976562.5,
+              "missile_damage": 32805
+            },
+            "body": {
+              "health": 1574640000,
+              "contact_damage": 328050
+            }
+          },
+          "properties": {
+            "exp": 13504331
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 1574640000,
+            "damage": 328050,
+            "armor": 583,
+            "exp": 13504331,
+            "attributes": {
+              "health": 1574640000,
+              "damage": 328050,
+              "armor": 583,
+              "missile_health": 976562.5,
+              "missile_damage": 32805
+            },
+            "body": {
+              "health": 1574640000,
+              "contact_damage": 328050
+            }
+          },
+          "properties": {
+            "exp": 13504331
+          }
+        }
+      ],
+      "behavior": {
+        "aggro": "aggressive",
+        "idle": "curve_wander",
+        "pursuit": "direct",
+        "speedClass": "moderate",
+        "abilities": [
+          {
+            "kind": "shotgun_missile",
+            "interval": 1.8,
+            "speed": 600,
+            "radius": 4,
+            "range": 3200,
+            "count": 5
+          }
+        ],
+        "family": "wasp",
+        "summary": "Hel-exclusive Wasp that fires five small straight missiles from its mouth in a shotgun spread instead of one curved missile.",
+        "notes": "Unlike the normal Wasp it fires from the front of its body, shooting five small missiles at once - one per tooth in its mouth - in a fan whose directions depend on where the player is standing, with a recoil that pushes the Wasp backwards. Its missiles fly straight rather than curving, and each has half the Health and half the Damage of a normal Wasp missile. Otherwise its Health, body damage and armor match the normal Wasp. Hel recording confirms native projectile9, five mounted teeth, radius4 times rarity scale and straight cruise near600 units/s. Common-normalized mounts and local angle bands are(24,18):[0,0.2],(20,12):[-0.5,-0.3],(16,2):[0.1,0.3],(18,-9):[-0.2,0],(24,-16):[0.2,0.4]. Repeated release periods support about1.8s Common/Unusual,1.3s Legendary and1.0s Ultra. Other numeric periods and recoil/range/reload/response are LOCAL-CHOICE fits. Mounted teeth can be destroyed independently before release.",
+        "evidence": [
+          "reference/wiki/en/mobs/Hel_Wasp.md",
+          "data/local/recording/Hel",
+          "docs/protocol/evidence/hel-mob-audit.json",
+          "reference/52618cae/exports/mobs.jsonl"
+        ],
+        "unknowns": [
+          "shot range, aggression range, recoil magnitude, reload delay and first attack phase remain local choices",
+          "Epic/Mythic cadence fits interpolate sparse cohorts; Super/Eternal/Unique inherit the highest observed interval",
+          "per-tooth angular limits are observed; uniform jitter inside those bands is a local distribution choice"
+        ],
+        "mechanics": {
+          "missileFanJitterRadians": 0.1,
+          "aggroRadiusRarityScale": 1.3,
+          "firstAttackDelay": 0.5,
+          "missileWindupSeconds": 0,
+          "missileIntervalRarity0": 1.8,
+          "missileIntervalRarity1": 1.8,
+          "missileIntervalRarity2": 1.7,
+          "missileIntervalRarity6": 1,
+          "missileIntervalRarity7": 1,
+          "missileIntervalRarity8": 1,
+          "missileIntervalRarity9": 1,
+          "chaseSpeed": 300,
+          "idleSpeed": 85,
+          "aggroRadius": 900,
+          "movementResponse": 10,
+          "missileRecoil": 140,
+          "missileReloadDelay": 0.55,
+          "missileIntervalRarity3": 1.5,
+          "missileIntervalRarity4": 1.3,
+          "missileIntervalRarity5": 1.15,
+          "volley": 5
+        }
+      }
+    },
+    {
+      "id": 63,
+      "sid": "gambler",
+      "catalogStatus": "exported",
+      "evidence": {
+        "source": "reference/52618cae/exports/mobs.jsonl",
+        "line": 56,
+        "sha256": "cceddbf5d1a78f208737fa0018cdddc52f46be98a704565001ab07fca3080df3"
+      },
+      "simulation": {
+        "radius": 25.0
+      },
+      "drops": [
+        {
+          "baseChance": 1,
+          "type": 80
+        },
+        {
+          "baseChance": 0.25,
+          "type": 75
+        },
+        {
+          "baseChance": 0.25,
+          "type": 76
+        },
+        {
+          "baseChance": 0.25,
+          "type": 67
+        },
+        {
+          "baseChance": 0.25,
+          "type": 102
+        }
+      ],
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 100,
+            "damage": 15,
+            "armor": 1,
+            "exp": 1,
+            "attributes": {
+              "health": 100,
+              "damage": 15,
+              "armor": 1
+            },
+            "body": {
+              "health": 100,
+              "contact_damage": 15
+            }
+          },
+          "properties": {
+            "exp": 1
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 375,
+            "damage": 45,
+            "armor": 2,
+            "exp": 2,
+            "attributes": {
+              "health": 375,
+              "damage": 45,
+              "armor": 2
+            },
+            "body": {
+              "health": 375,
+              "contact_damage": 45
+            }
+          },
+          "properties": {
+            "exp": 2
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 1350,
+            "damage": 135,
+            "armor": 7,
+            "exp": 10,
+            "attributes": {
+              "health": 1350,
+              "damage": 135,
+              "armor": 7
+            },
+            "body": {
+              "health": 1350,
+              "contact_damage": 135
+            }
+          },
+          "properties": {
+            "exp": 10
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 5400,
+            "damage": 405,
+            "armor": 22,
+            "exp": 82,
+            "attributes": {
+              "health": 5400,
+              "damage": 405,
+              "armor": 22
+            },
+            "body": {
+              "health": 5400,
+              "contact_damage": 405
+            }
+          },
+          "properties": {
+            "exp": 82
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 32400,
+            "damage": 1215,
+            "armor": 65,
+            "exp": 757,
+            "attributes": {
+              "health": 32400,
+              "damage": 1215,
+              "armor": 65
+            },
+            "body": {
+              "health": 32400,
+              "contact_damage": 1215
+            }
+          },
+          "properties": {
+            "exp": 757
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 315900,
+            "damage": 3645,
+            "armor": 194,
+            "exp": 10456,
+            "attributes": {
+              "health": 315900,
+              "damage": 3645,
+              "armor": 194
+            },
+            "body": {
+              "health": 315900,
+              "contact_damage": 3645
+            }
+          },
+          "properties": {
+            "exp": 10456
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 14580000,
+            "damage": 10935,
+            "armor": 583,
+            "exp": 578801,
+            "attributes": {
+              "health": 14580000,
+              "damage": 10935,
+              "armor": 583
+            },
+            "body": {
+              "health": 14580000,
+              "contact_damage": 10935
+            }
+          },
+          "properties": {
+            "exp": 578801
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 437400000,
+            "damage": 32805,
+            "armor": 583,
+            "exp": 35741620,
+            "attributes": {
+              "health": 437400000,
+              "damage": 32805,
+              "armor": 583
+            },
+            "body": {
+              "health": 437400000,
+              "contact_damage": 32805
+            }
+          },
+          "properties": {
+            "exp": 35741620
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 2624399872,
+            "damage": 98415,
+            "armor": 583,
+            "exp": 35741620,
+            "attributes": {
+              "health": 2624399872,
+              "damage": 98415,
+              "armor": 583
+            },
+            "body": {
+              "health": 2624399872,
+              "contact_damage": 98415
+            }
+          },
+          "properties": {
+            "exp": 35741620
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 2624399872,
+            "damage": 98415,
+            "armor": 583,
+            "exp": 35741620,
+            "attributes": {
+              "health": 2624399872,
+              "damage": 98415,
+              "armor": 583
+            },
+            "body": {
+              "health": 2624399872,
+              "contact_damage": 98415
+            }
+          },
+          "properties": {
+            "exp": 35741620
+          }
+        }
+      ],
+      "behavior": {
+        "aggro": "aggressive",
+        "idle": "wander",
+        "pursuit": "strafe",
+        "speedClass": "fast",
+        "family": "flower",
+        "summary": "Hostile flower-like mob that orbits any target, including other Gamblers, attacks with gambling petals, and corrupts nearby flowers at Super+.",
+        "notes": "The current English Gambler page establishes aggression toward all visible entities, including other Gamblers, orbiting its target and a Super+ corruption aura. The same-rarity Dice, Poker Chip, Card, Domino and one Clover are verified by the recording. Complete Hel recording rings verify5,6,7,8,9,10,10 petals at Common through Ultra: begin with one of each, then add Chip,Card,Dice,Domino,Chip. Stable movement is about312 units/s and the base wire radius is25. At Super+ it corrupts nearby players; the configured350-unit radius and1s refresh duration, movement response, aggression and orbit defaults are LOCAL-CHOICE. English Corruption takes priority over the conflicting zh+50% health claim: summoned Hel Beetles retain ordinary Beetle Egg health/damage and gain teleportation. Converting existing Beetles while corrupted is a local reading of the English wording. Corrupted players cannot use the Undead/Bandage effect. Gambler-owned native petal radii stay constant across captured rarities: Clover10, Dice14, Chip13, Card13, Domino13; these NPC-specific observations do not establish player-owned collision radii. Same-tick petal-to-owner center distances minus source radius have medians about105..115units across tiers, supporting an owner-radius plus constant reach model.",
+        "evidence": [
+          "reference/wiki/en/petals/Gambler.md",
+          "reference/wiki/zh/mobs/赌徒.md",
+          "reference/wiki/en/petals/Corruption.md",
+          "data/local/recording/Hel",
+          "docs/protocol/evidence/hel-mob-audit.json",
+          "reference/52618cae/exports/mobs.jsonl"
+        ],
+        "unknowns": [
+          "corruption radius and duration are not measured; configured350 units/1s are local choices",
+          "exact idle/strafe law, orbit spacing, response and aggression radii remain local choices",
+          "live Beetle conversion timing is not distinguished by English wording"
+        ],
+        "mechanics": {
+          "petalCountCommon": 5,
+          "petalCountPerRarity": 1,
+          "petalCountMax": 10,
+          "corruptionRadius": 350,
+          "corruptionDurationSeconds": 1,
+          "aggroRadiusRarityScale": 1.3,
+          "chaseSpeed": 312,
+          "idleSpeed": 312,
+          "aggroRadius": 700,
+          "movementResponse": 10,
+          "wanderPauseChance": 0,
+          "strafeSpeedScale": 1
+        }
+      }
+    }
+  ],
+  "petals": [
+    {
+      "id": 9,
+      "sid": "missile",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 9,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 2,
+            "damage": 35,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 2,
+              "damage": 35
+            },
+            "body": {
+              "health": 2,
+              "contact_damage": 35
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 6,
+            "damage": 105,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 6,
+              "damage": 105
+            },
+            "body": {
+              "health": 6,
+              "contact_damage": 105
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 18,
+            "damage": 315,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 18,
+              "damage": 315
+            },
+            "body": {
+              "health": 18,
+              "contact_damage": 315
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 54,
+            "damage": 945,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 54,
+              "damage": 945
+            },
+            "body": {
+              "health": 54,
+              "contact_damage": 945
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 162,
+            "damage": 2835,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 162,
+              "damage": 2835
+            },
+            "body": {
+              "health": 162,
+              "contact_damage": 2835
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 486,
+            "damage": 8505,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 486,
+              "damage": 8505
+            },
+            "body": {
+              "health": 486,
+              "contact_damage": 8505
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 1458,
+            "damage": 25515,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 1458,
+              "damage": 25515
+            },
+            "body": {
+              "health": 1458,
+              "contact_damage": 25515
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 4374,
+            "damage": 76545,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 4374,
+              "damage": 76545
+            },
+            "body": {
+              "health": 4374,
+              "contact_damage": 76545
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 13122,
+            "damage": 229635,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 13122,
+              "damage": 229635
+            },
+            "body": {
+              "health": 13122,
+              "contact_damage": 229635
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 13122,
+            "damage": 229635,
+            "reloadMs": 1500,
+            "activationMs": 500,
+            "attributes": {
+              "health": 13122,
+              "damage": 229635
+            },
+            "body": {
+              "health": 13122,
+              "contact_damage": 229635
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "activationTime": 500,
+            "reloadTime": 1500
+          }
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "sid": "clover",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 46,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 10,
+            "damage": 10,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 10,
+              "damage": 10,
+              "luck": 0.10000000149011612
+            },
+            "body": {
+              "health": 10,
+              "contact_damage": 10
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 30,
+            "damage": 30,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 30,
+              "damage": 30,
+              "luck": 0.20000000298023224
+            },
+            "body": {
+              "health": 30,
+              "contact_damage": 30
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 90,
+            "damage": 90,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 90,
+              "damage": 90,
+              "luck": 0.30000001192092896
+            },
+            "body": {
+              "health": 90,
+              "contact_damage": 90
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 270,
+            "damage": 270,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 270,
+              "damage": 270,
+              "luck": 0.4000000059604645
+            },
+            "body": {
+              "health": 270,
+              "contact_damage": 270
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 810,
+            "damage": 810,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 810,
+              "damage": 810,
+              "luck": 0.5,
+              "extra_drop_chance": 0.009999999776482582
+            },
+            "body": {
+              "health": 810,
+              "contact_damage": 810
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 2430,
+            "damage": 2430,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 2430,
+              "damage": 2430,
+              "luck": 0.6000000238418579
+            },
+            "body": {
+              "health": 2430,
+              "contact_damage": 2430
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 7290,
+            "damage": 7290,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 7290,
+              "damage": 7290,
+              "luck": 0.699999988079071
+            },
+            "body": {
+              "health": 7290,
+              "contact_damage": 7290
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 21870,
+            "damage": 21870,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 21870,
+              "damage": 21870,
+              "luck": 0.800000011920929
+            },
+            "body": {
+              "health": 21870,
+              "contact_damage": 21870
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 65610,
+            "damage": 65610,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 65610,
+              "damage": 65610,
+              "luck": 0.8999999761581421
+            },
+            "body": {
+              "health": 65610,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 65610,
+            "damage": 65610,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 65610,
+              "damage": 65610,
+              "luck": 0.8999999761581421
+            },
+            "body": {
+              "health": 65610,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "sid": "mark",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 61,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 10,
+            "reloadMs": 1000,
+            "activationMs": 960000,
+            "attributes": {
+              "health": 10,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 10
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 960000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 30,
+            "reloadMs": 1000,
+            "activationMs": 480000,
+            "attributes": {
+              "health": 30,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 30
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 480000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 90,
+            "reloadMs": 1000,
+            "activationMs": 240000,
+            "attributes": {
+              "health": 90,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 90
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 240000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 270,
+            "reloadMs": 1000,
+            "activationMs": 120000,
+            "attributes": {
+              "health": 270,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 270
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 120000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 810,
+            "reloadMs": 1000,
+            "activationMs": 60000,
+            "attributes": {
+              "health": 810,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 810
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 60000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 2430,
+            "reloadMs": 1000,
+            "activationMs": 30000,
+            "attributes": {
+              "health": 2430,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 2430
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 30000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 7290,
+            "reloadMs": 1000,
+            "activationMs": 10000,
+            "attributes": {
+              "health": 7290,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 7290
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "activationTime": 10000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 21870,
+            "reloadMs": 1000,
+            "activationMs": 4000,
+            "attributes": {
+              "health": 21870,
+              "lock_in_hel": 300
+            },
+            "body": {
+              "health": 21870
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true,
+            "activationTime": 4000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 65610,
+            "reloadMs": 1000,
+            "activationMs": 2000,
+            "attributes": {
+              "health": 65610,
+              "lock_in_hel": 3600
+            },
+            "body": {
+              "health": 65610
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "activationTime": 2000,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 65610,
+            "reloadMs": 1000,
+            "activationMs": 2000,
+            "attributes": {
+              "health": 65610,
+              "lock_in_hel": 3600
+            },
+            "body": {
+              "health": 65610
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "activationTime": 2000,
+            "reloadTime": 1000
+          }
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "sid": "dice",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 67,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 10,
+            "damage": 10,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 10,
+              "damage": 10
+            },
+            "body": {
+              "health": 10,
+              "contact_damage": 10
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 30,
+            "damage": 30,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 30,
+              "damage": 30
+            },
+            "body": {
+              "health": 30,
+              "contact_damage": 30
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 90,
+            "damage": 90,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 90,
+              "damage": 90
+            },
+            "body": {
+              "health": 90,
+              "contact_damage": 90
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 270,
+            "damage": 270,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 270,
+              "damage": 270
+            },
+            "body": {
+              "health": 270,
+              "contact_damage": 270
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 810,
+            "damage": 810,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 810,
+              "damage": 810
+            },
+            "body": {
+              "health": 810,
+              "contact_damage": 810
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 2430,
+            "damage": 2430,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 2430,
+              "damage": 2430
+            },
+            "body": {
+              "health": 2430,
+              "contact_damage": 2430
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 7290,
+            "damage": 7290,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 7290,
+              "damage": 7290
+            },
+            "body": {
+              "health": 7290,
+              "contact_damage": 7290
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 21870,
+            "damage": 21870,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 21870,
+              "damage": 21870
+            },
+            "body": {
+              "health": 21870,
+              "contact_damage": 21870
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 65610,
+            "damage": 65610,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 65610,
+              "damage": 65610
+            },
+            "body": {
+              "health": 65610,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 65610,
+            "damage": 65610,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 65610,
+              "damage": 65610
+            },
+            "body": {
+              "health": 65610,
+              "contact_damage": 65610
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        }
+      ]
+    },
+    {
+      "id": 75,
+      "sid": "chip",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 75,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 1,
+            "damage": 7,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 1,
+              "damage": 7,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 1,
+              "contact_damage": 7
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 3,
+            "damage": 21,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 3,
+              "damage": 21,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 3,
+              "contact_damage": 21
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 9,
+            "damage": 63,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 9,
+              "damage": 63,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 9,
+              "contact_damage": 63
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 27,
+            "damage": 189,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 27,
+              "damage": 189,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 27,
+              "contact_damage": 189
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 81,
+            "damage": 567,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 81,
+              "damage": 567,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 81,
+              "contact_damage": 567
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 243,
+            "damage": 1701,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 243,
+              "damage": 1701,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 243,
+              "contact_damage": 1701
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 729,
+            "damage": 5103,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 729,
+              "damage": 5103,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 729,
+              "contact_damage": 5103
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 2187,
+            "damage": 15309,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 2187,
+              "damage": 15309,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 2187,
+              "contact_damage": 15309
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 6561,
+            "damage": 45927,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 6561,
+              "damage": 45927,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 6561,
+              "contact_damage": 45927
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 6561,
+            "damage": 45927,
+            "reloadMs": 2500,
+            "attributes": {
+              "health": 6561,
+              "damage": 45927,
+              "evasion": 0.8999999761581421
+            },
+            "body": {
+              "health": 6561,
+              "contact_damage": 45927
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "sid": "card",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 76,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 30,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                30,
+                25,
+                20,
+                15
+              ],
+              "damage4": [
+                5,
+                10,
+                15,
+                20
+              ]
+            },
+            "body": {
+              "health": 30
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 90,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                90,
+                75,
+                60,
+                45
+              ],
+              "damage4": [
+                15,
+                30,
+                45,
+                60
+              ]
+            },
+            "body": {
+              "health": 90
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 270,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                270,
+                225,
+                180,
+                135
+              ],
+              "damage4": [
+                45,
+                90,
+                135,
+                180
+              ]
+            },
+            "body": {
+              "health": 270
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 810,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                810,
+                675,
+                540,
+                405
+              ],
+              "damage4": [
+                135,
+                270,
+                405,
+                540
+              ]
+            },
+            "body": {
+              "health": 810
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 2430,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                2430,
+                2025,
+                1620,
+                1215
+              ],
+              "damage4": [
+                405,
+                810,
+                1215,
+                1620
+              ]
+            },
+            "body": {
+              "health": 2430
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 7290,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                7290,
+                6075,
+                4860,
+                3645
+              ],
+              "damage4": [
+                1215,
+                2430,
+                3645,
+                4860
+              ]
+            },
+            "body": {
+              "health": 7290
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 21870,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                21870,
+                18225,
+                14580,
+                10935
+              ],
+              "damage4": [
+                3645,
+                7290,
+                10935,
+                14580
+              ]
+            },
+            "body": {
+              "health": 21870
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 65610,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                65610,
+                54675,
+                43740,
+                32805
+              ],
+              "damage4": [
+                10935,
+                21870,
+                32805,
+                43740
+              ]
+            },
+            "body": {
+              "health": 65610
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 196830,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                196830,
+                164025,
+                131220,
+                98415
+              ],
+              "damage4": [
+                32805,
+                65610,
+                98415,
+                131220
+              ]
+            },
+            "body": {
+              "health": 196830
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 196830,
+            "reloadMs": 2500,
+            "attributes": {
+              "health4": [
+                196830,
+                164025,
+                131220,
+                98415
+              ],
+              "damage4": [
+                32805,
+                65610,
+                98415,
+                131220
+              ]
+            },
+            "body": {
+              "health": 196830
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 2500
+          }
+        }
+      ]
+    },
+    {
+      "id": 80,
+      "sid": "corruption",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 80,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped": true,
+              "petal_lost_on_death": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "empty",
+          "sourceRarity": 0,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped": true,
+              "petal_lost_on_death": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "empty",
+          "sourceRarity": 0,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped": true,
+              "petal_lost_on_death": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "empty",
+          "sourceRarity": 0,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped": true,
+              "petal_lost_on_death": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "empty",
+          "sourceRarity": 0,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped": true,
+              "petal_lost_on_death": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "empty",
+          "sourceRarity": 0,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped": true,
+              "petal_lost_on_death": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped": true,
+              "petal_lost_on_death": true
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "attributes": {
+              "cannot_be_unequipped_while_alive": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "attributes": {
+              "corrupts_flowers_around": true,
+              "cannot_be_unequipped_while_alive": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "attributes": {
+              "corrupts_flowers_around": true,
+              "cannot_be_unequipped_while_alive": true
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "sid": "domino",
+      "evidence": {
+        "source": "reference/52618cae/exports/petals.jsonl",
+        "line": 102,
+        "sha256": "c1cff51a19b55e4f8ee98b2f79ad8e86253d8f58c598f6a05bc81a0d3dca5549"
+      },
+      "rarities": [
+        {
+          "rarity": 0,
+          "rawStatus": "exported",
+          "sourceRarity": 0,
+          "values": {
+            "health": 16,
+            "damageRange": [
+              0,
+              36
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 16,
+              "damage_range": [
+                0,
+                36
+              ]
+            },
+            "body": {
+              "health": 16
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 1,
+          "rawStatus": "exported",
+          "sourceRarity": 1,
+          "values": {
+            "health": 48,
+            "damageRange": [
+              0,
+              108
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 48,
+              "damage_range": [
+                0,
+                108
+              ]
+            },
+            "body": {
+              "health": 48
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 2,
+          "rawStatus": "exported",
+          "sourceRarity": 2,
+          "values": {
+            "health": 144,
+            "damageRange": [
+              0,
+              324
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 144,
+              "damage_range": [
+                0,
+                324
+              ]
+            },
+            "body": {
+              "health": 144
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 3,
+          "rawStatus": "exported",
+          "sourceRarity": 3,
+          "values": {
+            "health": 432,
+            "damageRange": [
+              0,
+              972
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 432,
+              "damage_range": [
+                0,
+                972
+              ]
+            },
+            "body": {
+              "health": 432
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 4,
+          "rawStatus": "exported",
+          "sourceRarity": 4,
+          "values": {
+            "health": 1296,
+            "damageRange": [
+              0,
+              2916
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 1296,
+              "damage_range": [
+                0,
+                2916
+              ]
+            },
+            "body": {
+              "health": 1296
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 5,
+          "rawStatus": "exported",
+          "sourceRarity": 5,
+          "values": {
+            "health": 3888,
+            "damageRange": [
+              0,
+              8748
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 3888,
+              "damage_range": [
+                0,
+                8748
+              ]
+            },
+            "body": {
+              "health": 3888
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 6,
+          "rawStatus": "exported",
+          "sourceRarity": 6,
+          "values": {
+            "health": 11664,
+            "damageRange": [
+              0,
+              26244
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 11664,
+              "damage_range": [
+                0,
+                26244
+              ]
+            },
+            "body": {
+              "health": 11664
+            }
+          },
+          "properties": {
+            "droppable": true,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 7,
+          "rawStatus": "exported",
+          "sourceRarity": 7,
+          "values": {
+            "health": 34992,
+            "damageRange": [
+              0,
+              78732
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 34992,
+              "damage_range": [
+                0,
+                78732
+              ]
+            },
+            "body": {
+              "health": 34992
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": true,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 8,
+          "rawStatus": "exported",
+          "sourceRarity": 8,
+          "values": {
+            "health": 104976,
+            "damageRange": [
+              0,
+              236196
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 104976,
+              "damage_range": [
+                0,
+                236196
+              ]
+            },
+            "body": {
+              "health": 104976
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 1000
+          }
+        },
+        {
+          "rarity": 9,
+          "rawStatus": "empty",
+          "sourceRarity": 8,
+          "values": {
+            "health": 104976,
+            "damageRange": [
+              0,
+              236196
+            ],
+            "reloadMs": 1000,
+            "attributes": {
+              "health": 104976,
+              "damage_range": [
+                0,
+                236196
+              ]
+            },
+            "body": {
+              "health": 104976
+            }
+          },
+          "properties": {
+            "droppable": false,
+            "shoppable": false,
+            "reloadTime": 1000
+          }
+        }
+      ]
+    }
+  ]
+}

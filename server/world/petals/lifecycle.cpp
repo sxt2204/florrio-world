@@ -186,6 +186,9 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
     const auto life = value->owner_life;
     const auto rarity = value->rarity;
     auto summon_kind = ability.summon_kind;
+    if (summon_kind == Mob::beetle && (flower_appearance(life) & 512u)) {
+      summon_kind = Mob::beetle_hel;
+    }
     if (value->petal == Petal::ant_egg && !petals_disabled(life) &&
         std::ranges::any_of(petal_slots_, [&](const auto& slot) {
           return slot.owner_life == life && slot.kind == Petal::relic && petal_enabled(slot);
@@ -193,7 +196,7 @@ void WorldInstance::break_petal(core::EntityId entity, std::string cause,
       summon_kind = Mob::termite_soldier;
     }
     summoned = spawn_mob_near(summon_kind, rarity, position,
-                              summoned_mob_radius_scale(summon_kind, rarity), placement);
+                              summoned_mob_radius_scale(ability.summon_kind, rarity), placement);
     if (summoned.valid()) {
       auto& minion = profiles_.at(summoned);
       minion.petal = value->petal;

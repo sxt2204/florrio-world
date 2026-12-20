@@ -178,7 +178,7 @@ void upgrade_thirteen(const std::filesystem::path& path) {
       "ALTER TABLE guests DROP COLUMN is_admin;"
       "DROP TABLE account_passwords; DROP TABLE account_bonus;"
       "ALTER TABLE player_settings DROP COLUMN auto_activate_bonus;"
-      "DELETE FROM schema_migrations WHERE version>=14; PRAGMA user_version=13;");
+      "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=14; PRAGMA user_version=13;");
   {
     store::Guests migrated(path);
     require(migrated.identify(account).restored && migrated.settings(account).auto_activate_bonus &&
@@ -573,12 +573,8 @@ void base_drop_rolls() {
   const auto target = environmental.world.spawn_mob(w::Mob::rock, {4096, 4096}, 30, 100);
   environmental.world.profile(target)->health = 0;
   environmental.world.step(.05);
-  require(!environmental.world.drops().empty() &&
-              std::all_of(environmental.world.drops().begin(), environmental.world.drops().end(),
-                  [](const auto& drop) { return !drop.owner.valid(); }),
-          "Environmental loot must use independent public base rolls");
-  require(drop_quantity(environmental.world, [](const auto&) { return true; }) > 2,
-          "The global multiplier must also affect unattributed public loot");
+  require(environmental.world.drops().empty() && environmental.defeats.empty(),
+          "A base multiplier must not generate rewards without a qualifying player");
 }
 
 void drop_layout_and_merging() {

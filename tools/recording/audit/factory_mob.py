@@ -50,7 +50,7 @@ def valid_full(row):
         0 <= fields.get('radius', 0) < 100000)
 
 
-def extract(path):
+def extract(path, petal_types=(98,)):
     """Merge absolute fields by shard/epoch/tick, never by socket arrival time."""
     meta, clocks, refs, players, census = {}, {}, {}, set(), {}
     full_rows, rejected, views = 0, 0, []
@@ -82,7 +82,7 @@ def extract(path):
             count['radii'].add(row['radius'])
             count['layers'].add(n.get('render_layer'))
         if (mob or 'projectile_type' in n or 'web_flags' in n
-                or row.get('petal', {}).get('type') == 98):
+                or row.get('petal', {}).get('type') in petal_types):
             if key not in meta:
                 meta[key] = row
             meta[key]['lastSeenFullTick'] = max(row['tick'], meta[key].get('lastSeenFullTick', 0))

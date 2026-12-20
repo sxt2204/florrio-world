@@ -27,7 +27,9 @@ void WorldInstance::apply_lasers(const std::vector<core::EntityId>& laser_source
       const auto* target = profile(body.id);
       if (body.alive && target && target->health > 0 && !mob_underground(body.id) &&
           (is_hostile_mob_body(*target) ||
-           (target->kind == EntityKind::projectile && target->hostile))) {
+           (target->kind == EntityKind::projectile && target->hostile) ||
+           (map_->map_id() == "hel" && target->owner.valid() &&
+            !target->native_web && is_friendly_target_body(*target)))) {
         snapshot_grid_.insert(body.id.slot, core::aabb_around(body.position, target->radius));
       }
     });
@@ -60,7 +62,10 @@ void WorldInstance::apply_lasers(const std::vector<core::EntityId>& laser_source
     for (const auto candidate : laser_candidates) {
       const auto* other = store_.find_slot(candidate);
       const auto* target = other ? profile(other->id) : nullptr;
-      if (!other || !target || !other->alive || target->health <= 0) {
+      if (!other || !target || !other->alive || target->health <= 0 ||
+          !(is_hostile_mob_body(*target) ||
+            (target->kind == EntityKind::projectile && target->hostile) ||
+            pvp_target(value->owner, *target))) {
         continue;
       }
       const double fraction =

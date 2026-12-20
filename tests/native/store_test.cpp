@@ -138,8 +138,8 @@ void identities_and_restart(const std::filesystem::path& path) {
             "A restart restores the full inventory without old pickup animations or claims");
   }
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 34 &&
-              inspect.scalar("SELECT count(*) FROM schema_migrations") == 34 &&
+  require(inspect.scalar("PRAGMA user_version") == 35 &&
+              inspect.scalar("SELECT count(*) FROM schema_migrations") == 35 &&
               inspect.scalar(operation_tables) == 0,
           "Pickup claims and notices must stay out of the save");
 }
@@ -174,11 +174,11 @@ void retire_operation_tables(const std::filesystem::path& path) {
       "INSERT INTO npc_operation_results SELECT account,'trade' FROM profiles;"
       "INSERT INTO npc_accounts(account,trade_ready_at) SELECT account,12345 FROM profiles;"
       "DROP TABLE spawn_area_overrides; ALTER TABLE world_settings DROP COLUMN area_per_mob;"
-      "DELETE FROM schema_migrations WHERE version>=31; PRAGMA user_version=30;");
+      "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=31; PRAGMA user_version=30;");
   for (int attempt = 0; attempt < 2; ++attempt) {
     Guests migrated(path);
-    require(control.scalar("PRAGMA user_version") == 34 &&
-                control.scalar("SELECT count(*) FROM schema_migrations") == 34 &&
+    require(control.scalar("PRAGMA user_version") == 35 &&
+                control.scalar("SELECT count(*) FROM schema_migrations") == 35 &&
                 control.scalar(operation_tables) == 0 &&
                 control.scalar("SELECT count(*) FROM pragma_foreign_key_check") == 0,
             "Migration retires all five tables, their indexes and triggers exactly once");
@@ -218,7 +218,7 @@ void pickup_migration_and_batches(const std::filesystem::path& path) {
                   "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                   "ALTER TABLE world_settings DROP COLUMN initial_level;"
                   "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
-                  "DELETE FROM schema_migrations WHERE version>=22; PRAGMA user_version=21;");
+                  "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=22; PRAGMA user_version=21;");
   Guests guests(path);
   require(guests.pending_pickups(first).empty() && guests.pending_pickups(second).empty() &&
               guests.pickup_count() == 0 && guests.profile_version(first) == 3,
@@ -828,7 +828,7 @@ void selected_map_migration(const std::filesystem::path& path) {
                 "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
                 "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
-                "DELETE FROM schema_migrations WHERE version>=24; PRAGMA user_version=23;");
+                "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=24; PRAGMA user_version=23;");
   }
   florr::store::Guests migrated(path);
   require(migrated.world_progress(token)->selected_map == "desert" &&
@@ -1060,7 +1060,7 @@ void native_preferences_migration(const std::filesystem::path& path) {
                 "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                 "ALTER TABLE world_settings DROP COLUMN initial_level;"
                 "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
-                "DELETE FROM schema_migrations WHERE version>=23; PRAGMA user_version=22;");
+                "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=23; PRAGMA user_version=22;");
   }
   florr::store::Guests migrated(path);
   const auto settings = migrated.settings(token);
@@ -1074,7 +1074,7 @@ void native_preferences_migration(const std::filesystem::path& path) {
               migrated.settings(token).hide_other_petals,
           "Schema 22 upgrades preserve old preferences and enable raw native settings");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 34 &&
+  require(inspect.scalar("PRAGMA user_version") == 35 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=23") == 1,
           "Native settings migration commits its version and checksum once");
 }
@@ -1102,7 +1102,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
         "DROP TABLE guild_invites; DROP TABLE blocked_accounts; DROP TABLE social_settings;"
         "PRAGMA defer_foreign_keys=ON; BEGIN;"
         "DROP TABLE guild_members; DROP TABLE guilds; COMMIT;"
-        "DELETE FROM schema_migrations WHERE version>=12;"
+        "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=12;"
         "DROP TABLE passkeys; DELETE FROM schema_migrations WHERE version=11;"
         "DROP TABLE saved_loadout_equipment; DROP TABLE saved_loadouts;"
         "DROP TABLE player_settings; DROP TABLE visited_maps;"
@@ -1114,7 +1114,7 @@ void visited_maps_migration(const std::filesystem::path& path) {
               migrated.settings(token).loadouts.empty(),
           "Schema 9 migration restores Garden and the current/checkpoint maps without inventing presets");
   Database inspect(path);
-  require(inspect.scalar("PRAGMA user_version") == 34 &&
+  require(inspect.scalar("PRAGMA user_version") == 35 &&
               inspect.scalar("SELECT count(*) FROM schema_migrations WHERE version=10") == 1,
           "Map and saved-loadout migration commits its schema version and checksum once");
 }
@@ -1252,7 +1252,7 @@ void equipment_slots_migration(const std::filesystem::path& path) {
                     "ALTER TABLE world_settings DROP COLUMN forge_min_seconds;"
                     "ALTER TABLE world_settings DROP COLUMN initial_level;"
                     "ALTER TABLE world_settings DROP COLUMN squad_level_limit;"
-                    "DELETE FROM schema_migrations WHERE version>=25; PRAGMA user_version=24;");
+                    "DROP TABLE hel_confinement; DELETE FROM schema_migrations WHERE version>=25; PRAGMA user_version=24;");
   }
   Guests migrated(path);
   require(migrated.equipment_slots(token) == 6 &&

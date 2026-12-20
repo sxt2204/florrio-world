@@ -96,11 +96,23 @@ void WorldInstance::update_checkpoints() {
 }
 
 std::optional<TransferPlayer> WorldInstance::transfer_snapshot(core::AccountId account) const {
+  return transfer_snapshot_impl(account, {}, false);
+}
+
+std::optional<TransferPlayer> WorldInstance::mark_transfer_snapshot(
+    core::AccountId account, core::LifeId expected_life) const {
+  return transfer_snapshot_impl(account, expected_life, true);
+}
+
+std::optional<TransferPlayer> WorldInstance::transfer_snapshot_impl(
+    core::AccountId account, core::LifeId expected_life, bool marked) const {
   const auto* player = players_.find_account(account);
   const auto* body = player ? store_.find(player->body) : nullptr;
   const auto* value = body ? profile(body->id) : nullptr;
-  if (!player || player->phase != sim::PlayerPhase::alive || !player->controller.valid() || !body ||
-      !body->alive || !value || !(value->health > 0)) {
+  if (!player || !player->controller.valid() || !body || !value ||
+      (marked ? player->life != expected_life || player->phase != sim::PlayerPhase::dead ||
+                    !marked_lives_.contains(expected_life) || map_->map_id() == "rift"
+              : player->phase != sim::PlayerPhase::alive || !body->alive || !(value->health > 0))) {
     return {};
   }
   TransferPlayer result;
@@ -108,12 +120,19 @@ std::optional<TransferPlayer> WorldInstance::transfer_snapshot(core::AccountId a
   result.connection = player->controller;
   result.life = player->life;
   result.position = body->position;
-  result.health = value->health;
+  result.health = marked ? value->max_health : value->health;
   result.max_health = value->max_health;
   result.name = value->name;
   result.loadout = initial_loadout(account);
   result.talents = player_talents(account);
   result.level = player_level(account);
+  // A completed Mark starts a fresh life. Do not transport poison, Undead,
+  // unrevivable timers, mana or Second Chance state from the corpse.
+  if (marked) {
+    return result;
+  }
+  result.hel_score_instance = id_;
+  result.hel_score = value->hel_score;
   if (const auto mana = mana_.find(player->life); mana != mana_.end()) {
     result.mana = mana->second;
   }
@@ -155,9 +174,59 @@ std::optional<core::Vec2> WorldInstance::available_transfer_point(core::AccountI
   return point && can_receive_transfer(account, *point) ? point : std::nullopt;
 }
 
-bool WorldInstance::detach_transfer(core::AccountId account, core::LifeId expected_life) {
+std::optional<core::Vec2> WorldInstance::available_mark_spawn(core::AccountId account) {
+  if (map_->map_id() != "hel" || !account.valid() ||
+      store_.size() + active_loadout_slots + 1 >= maximum_entities) {
+    return {};
+  }
   const auto* player = players_.find_account(account);
-  if (!player || player->life != expected_life || player->phase != sim::PlayerPhase::alive ||
+  if (player && player->phase != sim::PlayerPhase::departed &&
+      player->phase != sim::PlayerPhase::dead) {
+    return {};
+  }
+  const auto ignore = player ? player->body : core::EntityId{};
+  const auto& bounds = map_->bounds();
+  if (bounds.max_x - bounds.min_x <= player_radius * 2 ||
+      bounds.max_y - bounds.min_y <= player_radius * 2) {
+    return {};
+  }
+  // Every Hel entry can land anywhere. Rejection sampling respects the star's
+  // geometry; one local broad phase serves every probe on a crowded map.
+  EntityQuery targets(*this);
+  const auto& blockers = targets.index();
+  const auto available = [&](core::Vec2 point) {
+    return !map_->blocked(point, player_radius) &&
+           position_available(point, player_radius, ignore, &blockers);
+  };
+  for (unsigned sample = 0; sample < 256; ++sample) {
+    const core::Vec2 point{
+        std::lerp(bounds.min_x + player_radius, bounds.max_x - player_radius,
+                  rng_.unit(core::RngStream::effects)),
+        std::lerp(bounds.min_y + player_radius, bounds.max_y - player_radius,
+                  rng_.unit(core::RngStream::effects))};
+    if (available(point)) return point;
+  }
+  for (const auto& area : map_->respawn_areas()) {
+    if (available(area.center)) return area.center;
+  }
+  if (available(map_->spawn_point())) return map_->spawn_point();
+  return {};
+}
+
+bool WorldInstance::detach_transfer(core::AccountId account, core::LifeId expected_life) {
+  return detach_transfer_impl(account, expected_life, false);
+}
+
+bool WorldInstance::detach_mark_transfer(core::AccountId account, core::LifeId expected_life) {
+  return detach_transfer_impl(account, expected_life, true);
+}
+
+bool WorldInstance::detach_transfer_impl(core::AccountId account, core::LifeId expected_life,
+                                        bool marked) {
+  const auto* player = players_.find_account(account);
+  if (!player || player->life != expected_life ||
+      (marked ? player->phase != sim::PlayerPhase::dead || !marked_lives_.contains(expected_life)
+              : player->phase != sim::PlayerPhase::alive) ||
       !player->controller.valid()) {
     return false;
   }
@@ -202,6 +271,7 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
   talents_[incoming.account] = {incoming.talents, talent_effects(incoming.talents)};
   levels_[incoming.account] = incoming.level;
   second_chance_ready_[incoming.account] = elapsed_ + incoming.second_chance_remaining;
+  start_hel_second_chance_cooldown(incoming.account);
   pending_talents_.erase(incoming.account);
   pending_levels_.erase(incoming.account);
   names_[incoming.account] = incoming.name;
@@ -230,6 +300,7 @@ bool WorldInstance::accept_transfer(const TransferPlayer& incoming, core::Vec2 p
       level_base_stats(incoming.level).body_damage * talent_stats(incoming.account).body_damage;
   value.owner = incoming.account;
   value.owner_life = result.life;
+  value.hel_score = incoming.hel_score_instance == id_ ? incoming.hel_score : 0;
   value.status.invulnerable_until = elapsed_ + combat_rules_.respawn_protection;
   if (incoming.undead_remaining > 0) {
     value.status.undead_until = elapsed_ + incoming.undead_remaining;

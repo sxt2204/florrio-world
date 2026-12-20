@@ -170,7 +170,7 @@ test(
           { map: 'pyramid', areaPerMob: 700000 },
         ],
         areaPerMobMaps: [
-          'ant_hell', 'crystal_room', 'desert', 'factory', 'garden', 'jungle',
+          'ant_hell', 'crystal_room', 'desert', 'factory', 'garden', 'hel', 'jungle',
           'ocean', 'pyramid', 'sewers', 'training_grounds',
         ],
         squadLevelLimit: 20,

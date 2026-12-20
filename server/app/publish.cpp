@@ -191,7 +191,7 @@ void Session::tick_world(Publication& publication, PhaseDurations& phases, Publi
       state_->transfer_pending = false;
       state_->spawn_pending = false;
     } else {
-      records = world_delta_records(*state_, phases, views);
+      records = world_delta_records(*state_, phases, views, commands);
       append_pyramid_map_command(*state_, commands);
       deleted.insert(deleted.end(), state_->pending_deletions.begin(),
                      state_->pending_deletions.end());

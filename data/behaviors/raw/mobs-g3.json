@@ -749,15 +749,18 @@
     "move": "Moderately Fast.",
     "attack": "Body Damage<br>Teleportation",
     "summary": "Hel-exclusive Beetle that chases at moderately fast speed and periodically teleports onto its target, telegraphed by a pulsing pentagram.",
-    "notes": "It stays passive until it spots a player, then chases and turns very slowly, so its charges are wide. While aggressive it periodically teleports to its target's position, and a red pulsing pentagram appears at the destination before the teleport happens, which is the only warning the player gets. It aims the pentagram where the target is going to be, not where it currently is.",
+    "notes": "It stays passive until it spots a player, then chases and turns very slowly, so its charges are wide. While aggressive it periodically teleports to its target's position, and a red pulsing pentagram appears at the destination before the teleport happens, which is the only warning the player gets. It aims the pentagram where the target is going to be, not where it currently is. Hel recording stable chase cohorts cluster near360 units/s and healthy chasing angular velocity has a1.4rad/s upper plateau. Native warning projectile10 uses render layer7, radius equal to the Beetle, a stationary world transform and the Beetle owner handle; its first-visible to health-zero delay reaches1.244652s, supporting the1.25s windup fit. The sampled destination remains fixed until resolution. Cadence5s, range3200, prediction1.25s and aggression/response defaults are LOCAL-CHOICE, not recovered server constants. Healthy state0 motion (70682 pairs) has median34.625, p90 115.65 and p99 124.97units/s. Stable-window-only selection overrepresented chase-transition tails. Idle120 with pause0.3 and turn intervals1.2..3.5s is LOCAL-CHOICE tuning consistent with the upper quiet-state motion and pauses, not a recovered idle constant.",
     "rarityGates": [],
     "unknowns": [
-      "teleport interval and maximum range",
-      "how long the pentagram telegraph lasts",
-      "whether teleporting is interrupted by damage or by losing aggro"
+      "teleport repeat interval, range, target-prediction horizon and target identity are not identified by the recording; configured values are local choices",
+      "whether damage or aggro loss cancels an already visible warning; reconstruction commits the sampled destination",
+      "idle turning, movement response and aggression radii remain local choices"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Hel_Beetle.md"
+      "reference/wiki/en/mobs/Hel_Beetle.md",
+      "data/local/recording/Hel",
+      "docs/protocol/evidence/hel-mob-audit.json",
+      "reference/52618cae/exports/mobs.jsonl"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -771,10 +774,23 @@
     "spawns": [],
     "mechanics": {
       "teleportTelegraph": "red pulsing pentagram drawn at the destination before the teleport resolves",
-      "teleportIntervalSeconds": null,
+      "teleportIntervalSeconds": 5,
       "teleportPredictsTargetPosition": true,
       "turnsSlowly": true,
-      "hitboxExtendsForwardOfVisual": true
+      "hitboxExtendsForwardOfVisual": true,
+      "chaseSpeed": 360,
+      "idleSpeed": 120,
+      "pursuitTurnRate": 1.4,
+      "idleTurnRate": 1.4,
+      "wanderPauseChance": 0.3,
+      "teleportWindupSeconds": 1.25,
+      "teleportPredictionSeconds": 1.25,
+      "teleportRange": 3200,
+      "aggroRadius": 900,
+      "aggroRadiusRarityScale": 1.3,
+      "movementResponse": 10,
+      "wanderMinSeconds": 1.2,
+      "wanderMaxSeconds": 3.5
     },
     "segments": null,
     "family": "beetle"
@@ -897,7 +913,7 @@
     "move": "Moderately Fast, Fast",
     "attack": "Body Damage, **Poison**<br>Lays down [Webs](Web) (Legendary+)",
     "summary": "Hel-exclusive Spider that poisons on contact, is immune to webs and lays its own web trail from Legendary upward.",
-    "notes": "It chases directly and its aggression range is far larger than other aggressive mobs, seeing players from a long distance even through Poo. Contact inflicts Poison worth twice the normal Spider's amount and lasting slightly longer, listed as a total with a per-second rate (80 total / 30 per second at Common). It ignores Web and Electric Web entirely, receives no slowdown and no damage from them, and from Legendary upward it leaves a web trail as it moves; a Super+ Hel Spider periodically stops to rotate in place before laying an extremely large web.",
+    "notes": "It chases directly and its aggression range is far larger than other aggressive mobs, seeing players from a long distance even through Poo. Contact inflicts Poison worth twice the normal Spider's amount and lasting slightly longer, listed as a total with a per-second rate (80 total / 30 per second at Common). It ignores Web and Electric Web entirely, receives no slowdown and no damage from them, and from Legendary upward it leaves a web trail as it moves; a Super+ Hel Spider periodically stops to rotate in place before laying an extremely large web. Hel recording confirms336 units/s through Epic and420 from Legendary, native ground web_flags0 on render layer2/render_flags8, web radius0.7 of the source and a roughly10s live duration. Repeated first-visible births cluster near0.6s; configured cadence0.6s is a fit. The Super giant-web animation and timings are wiki-backed behavior with LOCAL-CHOICE numeric defaults because no Super is present in this capture. Healthy state0 observations include long slow/paused trajectories (14133 adjacent pairs, median31.5157, p90 113.53units/s); the few stable windows near336 are chase-transition tails and do not identify idle cruise. The configured idle120/pause0.3/turn interval1.2..3.5s is a LOCAL-CHOICE slow-wander model.",
     "rarityGates": [
       {
         "minRarity": "legendary",
@@ -909,12 +925,15 @@
       }
     ],
     "unknowns": [
-      "web trail placement interval and web lifetime",
-      "radius of the Super+ large web",
-      "the exact aggression radius (only described as much larger than other mobs)"
+      "Super+ giant web radius, spin/windup/cooldown and its distribution are not observed (recording contains only Common–Ultra); configured defaults are local choices",
+      "exact aggression radius and response remain local choices; wiki establishes exceptionally long sight",
+      "idle cruise and pause/turn distribution are not identified; idle120 and pause/turn defaults are local choices consistent with slow/paused wiki behavior"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Hel_Spider.md"
+      "reference/wiki/en/mobs/Hel_Spider.md",
+      "data/local/recording/Hel",
+      "docs/protocol/evidence/hel-mob-audit.json",
+      "reference/52618cae/exports/mobs.jsonl"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -942,7 +961,25 @@
       "webTrailMinRarity": "legendary",
       "superLargeWebTelegraph": "briefly rotates in place",
       "aggressionRadiusLargerThanOtherMobs": true,
-      "seesThroughPoo": true
+      "seesThroughPoo": true,
+      "chaseSpeed": 336,
+      "highRarityChaseSpeed": 420,
+      "idleSpeed": 120,
+      "wanderPauseChance": 0.3,
+      "webTrailIntervalSeconds": 0.6,
+      "webRadiusScale": 0.7,
+      "web_trailDuration": 10,
+      "specialWindupSeconds": 0.3,
+      "specialSpinSeconds": 1.5,
+      "specialIntervalSeconds": 8,
+      "specialSpinTurns": 3,
+      "giantWebRadius": 500,
+      "giantWebLifetime": 10,
+      "aggroRadius": 1500,
+      "aggroRadiusRarityScale": 1.3,
+      "movementResponse": 10,
+      "wanderMinSeconds": 1.2,
+      "wanderMaxSeconds": 3.5
     },
     "segments": null,
     "family": "spider"
@@ -953,16 +990,19 @@
     "status": "Aggressive.",
     "move": "Moderately Fast.",
     "attack": "Body Damage",
-    "summary": "Hel-exclusive centipede head that chases at moderately fast speed and is followed by ten body segments of randomized size.",
-    "notes": "Only the head has aggro behaviour: when a player, friendly unit or Uranium enters its aggression range the whole chain chases at a moderately fast speed, while each body segment simply follows the head or the segment ahead of it. A chain is ten segments (the stat table lists every value x10), the size of each segment is randomized even within one chain, and a Common-Rare Hel Centipede can rarely spawn as a massive one with up to 50 segments. Destroying a middle segment splits the chain into two Hel Centipedes, and a Pincer only slows the whole chain when it hits the head segment.",
+    "summary": "Hel-exclusive centipede with ten total segments, randomized per-segment sizes and a fast chasing head.",
+    "notes": "Only the head has aggro behaviour: when a player, friendly unit or Uranium enters its aggression range the whole chain chases at a moderately fast speed, while each body segment simply follows the head or the segment ahead of it. A chain is ten segments (the stat table lists every value x10), the size of each segment is randomized even within one chain, and a Common-Rare Hel Centipede can rarely spawn as a massive one with up to 50 segments. Destroying a middle segment splits the chain into two Hel Centipedes, and a Pincer only slows the whole chain when it hits the head segment. Hel recording has six complete ten-entity chains (one head plus nine bodies) and a partial three-entity chain; the neutral owner sentinel is excluded from chain counts. Stable idle/chase cohorts support25/420 units/s. LOCAL-CHOICE massive-variant chance1% and uniform total length11..50 implement the wiki qualitative rare variant without claiming its original probability.",
     "rarityGates": [],
     "unknowns": [
-      "the head's aggression radius",
-      "how a split chain assigns new heads",
-      "the chance of the massive (up to 50 segment) variant"
+      "exact aggression radius and split-tail target retention",
+      "massive variant probability and length distribution are not measured; reconstruction uses1% with uniform11..50 total segments at Common–Rare",
+      "rounded27.5..55 radius bounds and uniform per-segment sampling are a local fit"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Hel_Centipede.md"
+      "reference/wiki/en/mobs/Hel_Centipede.md",
+      "data/local/recording/Hel",
+      "docs/protocol/evidence/hel-mob-audit.json",
+      "reference/52618cae/exports/mobs.jsonl"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -982,7 +1022,14 @@
       "variableSegmentSizes": true,
       "pincerOnHeadSlowsAllSegments": true,
       "idleSpeedClass": "slow",
-      "provokedSpeedClass": "moderately_fast"
+      "provokedSpeedClass": "moderately_fast",
+      "chaseSpeed": 420,
+      "idleSpeed": 25,
+      "wanderPauseChance": 0,
+      "massiveSegmentChance": 0.01,
+      "massiveSegmentMax": 50,
+      "aggroRadius": 700,
+      "aggroRadiusRarityScale": 1.3
     },
     "segments": {
       "bodySid": "centipede_hel_body",
@@ -997,14 +1044,17 @@
     "move": "Moderately Fast.",
     "attack": "Body Damage",
     "summary": "Follower segment of the Hel Centipede; has no AI of its own and simply trails the segment in front of it.",
-    "notes": "A body segment never targets anything: it follows the head or the segment it is attached to, and only inherits the chain's moderately fast chase speed once the head is provoked. Segments have no spawn-location check of their own, so one can appear on top of another entity, but a segment that would spawn inside a wall is simply not created. Damaging a middle segment splits the chain, while hitting the head with a Pincer slows every segment.",
+    "notes": "A body segment never targets anything: it follows the head or the segment it is attached to, and only inherits the chain's moderately fast chase speed once the head is provoked. Segments have no spawn-location check of their own, so one can appear on top of another entity, but a segment that would spawn inside a wall is simply not created. Damaging a middle segment splits the chain, while hitting the head with a Pincer slows every segment. Native full component28 gives the predecessor handle; component27 petal_owner gives the chain head. Six observed complete groups contain one head and nine bodies. Local reconstruction promotes the surviving trailing segment on a middle split and skips wall-blocked body placements.",
     "rarityGates": [],
     "unknowns": [
-      "how segments re-link after a split",
-      "whether a severed tail keeps the chain's aggro state"
+      "whether a severed tail retains its previous target",
+      "rounded variable-radius bounds/distribution are local fits"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Hel_Centipede.md"
+      "reference/wiki/en/mobs/Hel_Centipede.md",
+      "data/local/recording/Hel",
+      "docs/protocol/evidence/hel-mob-audit.json",
+      "reference/52618cae/exports/mobs.jsonl"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -1021,7 +1071,9 @@
       "noOwnAggro": true,
       "segmentBlockedByWallIsSkipped": true,
       "splitsWhenMiddleSegmentDestroyed": true,
-      "variableSegmentSizes": true
+      "variableSegmentSizes": true,
+      "chaseSpeed": 420,
+      "idleSpeed": 25
     },
     "segments": {
       "bodySid": "centipede_hel",
@@ -1036,15 +1088,18 @@
     "move": "Moderate.",
     "attack": "Shoots many small missiles in a \"shotgun\" formation.",
     "summary": "Hel-exclusive Wasp that fires five small straight missiles from its mouth in a shotgun spread instead of one curved missile.",
-    "notes": "Unlike the normal Wasp it fires from the front of its body, shooting five small missiles at once - one per tooth in its mouth - in a fan whose directions depend on where the player is standing, with a recoil that pushes the Wasp backwards. Its missiles fly straight rather than curving, and each has half the Health and half the Damage of a normal Wasp missile. Otherwise its Health, body damage and armor match the normal Wasp.",
+    "notes": "Unlike the normal Wasp it fires from the front of its body, shooting five small missiles at once - one per tooth in its mouth - in a fan whose directions depend on where the player is standing, with a recoil that pushes the Wasp backwards. Its missiles fly straight rather than curving, and each has half the Health and half the Damage of a normal Wasp missile. Otherwise its Health, body damage and armor match the normal Wasp. Hel recording confirms native projectile9, five mounted teeth, radius4 times rarity scale and straight cruise near600 units/s. Common-normalized mounts and local angle bands are(24,18):[0,0.2],(20,12):[-0.5,-0.3],(16,2):[0.1,0.3],(18,-9):[-0.2,0],(24,-16):[0.2,0.4]. Repeated release periods support about1.8s Common/Unusual,1.3s Legendary and1.0s Ultra. Other numeric periods and recoil/range/reload/response are LOCAL-CHOICE fits. Mounted teeth can be destroyed independently before release.",
     "rarityGates": [],
     "unknowns": [
-      "volley interval",
-      "the spread angle of the five missiles",
-      "whether it keeps a standoff distance like the normal Wasp"
+      "shot range, aggression range, recoil magnitude, reload delay and first attack phase remain local choices",
+      "Epic/Mythic cadence fits interpolate sparse cohorts; Super/Eternal/Unique inherit the highest observed interval",
+      "per-tooth angular limits are observed; uniform jitter inside those bands is a local distribution choice"
     ],
     "evidence": [
-      "reference/wiki/en/mobs/Hel_Wasp.md"
+      "reference/wiki/en/mobs/Hel_Wasp.md",
+      "data/local/recording/Hel",
+      "docs/protocol/evidence/hel-mob-audit.json",
+      "reference/52618cae/exports/mobs.jsonl"
     ],
     "aggro": "aggressive",
     "aggroMinRarity": null,
@@ -1064,7 +1119,31 @@
       "recoilOnFire": true,
       "missileStatsFractionOfWasp": 0.5,
       "missileHealthCommon": 2.5,
-      "missileDamageCommon": 5
+      "missileDamageCommon": 5,
+      "chaseSpeed": 300,
+      "idleSpeed": 85,
+      "missileFanJitterRadians": 0.1,
+      "shotgun_missileSpeed": 600,
+      "shotgun_missileRadius": 4,
+      "shotgun_missileRange": 3200,
+      "shotgun_missileIntervalSeconds": 1.8,
+      "missileIntervalRarity0": 1.8,
+      "missileIntervalRarity1": 1.8,
+      "missileIntervalRarity2": 1.7,
+      "missileIntervalRarity3": 1.5,
+      "missileIntervalRarity4": 1.3,
+      "missileIntervalRarity5": 1.15,
+      "missileIntervalRarity6": 1,
+      "missileRecoil": 140,
+      "missileReloadDelay": 0.55,
+      "missileWindupSeconds": 0,
+      "firstAttackDelay": 0.5,
+      "aggroRadius": 900,
+      "aggroRadiusRarityScale": 1.3,
+      "movementResponse": 10,
+      "missileIntervalRarity7": 1,
+      "missileIntervalRarity8": 1,
+      "missileIntervalRarity9": 1
     },
     "segments": null,
     "family": "wasp"

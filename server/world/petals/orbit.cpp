@@ -300,7 +300,9 @@ void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
           continue;
         }
         const auto* other_profile = profile(other->id);
-        if (!other_profile || !can_attract_petals(*other_profile) || mob_underground(other->id) ||
+        if (!other_profile ||
+            !can_attract_petals(*other_profile, pvp_target(player->account, *other_profile)) ||
+            mob_underground(other->id) ||
             !attraction_ready(other->id)) {
           continue;
         }
@@ -334,7 +336,8 @@ void WorldInstance::update_petals(double dt, const TickTasks& tasks) {
       const auto* tracked = store_.find(value->attraction_target);
       const auto* tracked_profile = profile(value->attraction_target);
       if (!found && tracked && tracked->alive && tracked_profile &&
-          can_attract_petals(*tracked_profile) && !mob_underground(tracked->id) &&
+          can_attract_petals(*tracked_profile, pvp_target(player->account, *tracked_profile)) &&
+          !mob_underground(tracked->id) &&
           attraction_ready(tracked->id) && value->attraction_until > elapsed_) {
         best_point = tracked->position;
         found = true;

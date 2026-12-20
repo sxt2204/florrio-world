@@ -31,10 +31,13 @@ test('selected fields agree with the independently reviewed original Wasm consum
     '../docs/protocol/npcs-52618cae.json', import.meta.url)));
   const shop = JSON.parse(readFileSync(new URL(
     '../docs/protocol/shop-52618cae.json', import.meta.url)));
+  const scoreboard = JSON.parse(readFileSync(new URL(
+    '../docs/protocol/hel-scoreboard-52618cae.json', import.meta.url)));
   assert.equal(npc.buildHash, currentSpec.buildHash);
   assert.deepEqual({ ...Object.fromEntries(audit.fields.map(field => [field.name, field.id])),
     ...Object.fromEntries(Object.entries({
       ...social.entityFields, ...pyramid.entityFields, ...npc.entityFields, ...shop.entityFields,
+      ...scoreboard.entityFields,
     })
       .map(([name, field]) => [name, field.id])) },
   protocol.entity_field);
@@ -226,6 +229,11 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   const pyramid = json('docs/protocol/evidence/pyramid-protocol-audit.json');
   const npc = json('docs/protocol/npcs-52618cae.json');
   const shop = json('docs/protocol/shop-52618cae.json');
+  const plinko = json('docs/protocol/plinko-52618cae.json');
+  const teleport = json('docs/protocol/evidence/hel-teleport-transform.json');
+  const scoreboard = json('docs/protocol/hel-scoreboard-52618cae.json');
+  assert.equal(scoreboard.buildHash, spec.buildHash);
+  assert.equal(scoreboard.wasmSha256, social.wasmSha256);
   assert.equal(pyramid.buildHash, spec.buildHash);
   assert.equal(pyramid.source.sha256, social.wasmSha256);
   assert.equal(rotation.buildHash, spec.buildHash);
@@ -242,34 +250,42 @@ test('52618caec8c835bda88ce34c17aa6214ef3f7f84 rebuilds its own codec, fields an
   assert.equal(npc.source.wasmSha256, social.wasmSha256);
   assert.equal(shop.buildHash, spec.buildHash);
   assert.equal(shop.source.wasmSha256, social.wasmSha256);
+  assert.equal(plinko.buildHash, spec.buildHash);
+  assert.equal(plinko.source.wasmSha256, social.wasmSha256);
+  assert.equal(teleport.buildHash, spec.buildHash);
+  assert.equal(teleport.wasmSha256, social.wasmSha256);
   assert.deepEqual(spec.clientCommands, { ...client.clientCommands, ...social.clientCommands,
-    ...bonus.clientCommands, ...npc.clientCommands, ...shop.clientCommands });
+    ...bonus.clientCommands, ...npc.clientCommands, ...shop.clientCommands, ...plinko.clientCommands });
   for (const name of Object.keys(spec.clientCommands))
     assert.deepEqual(spec.clientPayloads[name],
-      shop.clientPayloads[name] ?? npc.clientPayloads[name] ?? bonus.clientPayloads[name] ??
+      plinko.clientPayloads[name] ?? shop.clientPayloads[name] ?? npc.clientPayloads[name] ?? bonus.clientPayloads[name] ??
       social.clientPayloads[name] ?? client.clientPayloads[name], name);
   for (const [name, id] of Object.entries(bonus.profile)) assert.equal(spec.profile[name], id);
   for (const [name, id] of Object.entries(npc.profile)) assert.equal(spec.profile[name], id);
   for (const [name, id] of Object.entries(shop.profile)) assert.equal(spec.profile[name], id);
   assert.deepEqual(spec.serverCommands, {
     ...server.serverCommands, ...social.serverCommands, ...pyramid.serverCommands, ...npc.serverCommands,
+    ...teleport.serverCommands, ...plinko.serverCommands,
   });
   for (const name of Object.keys(spec.serverCommands))
     assert.deepEqual(spec.serverPayloads[name],
-      npc.serverPayloads[name] ?? pyramid.serverPayloads[name] ?? server.serverPayloads[name], name);
+      plinko.serverPayloads[name] ?? teleport.serverPayloads[name] ?? npc.serverPayloads[name] ?? pyramid.serverPayloads[name] ??
+      server.serverPayloads[name], name);
   assert.deepEqual(spec.entityFields, {
     ...entity.entityFields, mana: { id: 11, type: 'B' }, ...rotation.entityFields,
     petal_reload_multiplier: { id: 55, type: 'f' },
     ...social.entityFields, ...pyramid.entityFields, ...npc.entityFields, ...shop.entityFields,
+    ...scoreboard.entityFields,
   });
   assert.equal(components.buildHash, spec.buildHash);
   assert.deepEqual(spec.entityComponents, { ...Object.fromEntries(components.components
     .filter(({ name }) => name !== null).map(({ name, id }) => [name, id])),
-    ...social.entityComponents, ...npc.entityComponents });
+    ...social.entityComponents, ...npc.entityComponents, ...scoreboard.entityComponents });
   assert.equal(Object.keys(spec.entityFields).length,
     50 + Object.keys(social.entityFields).length + Object.keys(pyramid.entityFields).length +
-    Object.keys(npc.entityFields).length + Object.keys(shop.entityFields).length);
-  assert.equal(Object.keys(spec.entityComponents).length, 24);
+    Object.keys(npc.entityFields).length + Object.keys(shop.entityFields).length +
+    Object.keys(scoreboard.entityFields).length);
+  assert.equal(Object.keys(spec.entityComponents).length, 25);
   assert.deepEqual(spec.entityHeader, { xor_mask: 203, full: 1, arriving: 128,
     skip_component_list: 64, component_bitmask: 16, extended: 2 });
   assert.deepEqual(spec.fullGeometry.components, [4, 7]);

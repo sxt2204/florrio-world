@@ -1,0 +1,66 @@
+{
+  "schema": "world.hel-scoreboard-evidence/1",
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+  "entityComponents": {"scoreboard": 18},
+  "entityFields": {
+    "player_score": {"id": 16, "type": "f"},
+    "scoreboard_ids": {"id": 63, "type": "indexed_u32"},
+    "scoreboard_scores": {"id": 65, "type": "indexed_varuint"},
+    "scoreboard_count": {"id": 66, "type": "B"},
+    "scoreboard_alive": {"id": 68, "type": "varuint"},
+    "scoreboard_names": {"id": 69, "type": "indexed_string"}
+  },
+  "sources": {
+    "gameplay": "reference/wiki/en/areas/Hel.md#Score",
+    "wasm": "reference/52618cae/client.wasm (resolved and SHA-256 checked through tools/client/runtime-layout.mjs)",
+    "wat": "reference/52618cae/evidence/protocol/new.wat.gz"
+  },
+  "scope": {
+    "score": "The full catalogue mob XP for every player qualified by the existing loot ranking. No squad expansion in Hel.",
+    "population": "Living bodies in this world instance, including briefly disconnected bodies retained by the existing player lifecycle.",
+    "reset": "Death and a new Hel life start at zero. A committed departure ends the run; a refused-transfer rollback into its source instance preserves the score. Durable account-XP retries do not add score again.",
+    "table": "Top nine living players plus the living viewer when outside those nine; stable AccountId order for equal exact scores.",
+    "excluded": "PvP score transfers and death-Basic rewards are outside this request for accumulated mob XP."
+  },
+  "staticEvidence": {
+    "component": {
+      "id": 18,
+      "getter": "f783",
+      "registry": "Entity root +812 count, +816 capacity, +820 component pointers"
+    },
+    "fields": [
+      {"id": 16, "name": "player_score", "wire": "f32", "getter": "f650", "offset": 176},
+      {"id": 63, "name": "scoreboard_ids", "wire": "indexed fixed u32", "offset": 12, "stride": 4, "capacity": 10},
+      {"id": 65, "name": "scoreboard_scores", "wire": "indexed varuint32", "offset": 96, "stride": 4, "capacity": 10},
+      {"id": 66, "name": "scoreboard_count", "wire": "u8", "offset": 176},
+      {"id": 68, "name": "scoreboard_alive", "wire": "varuint32", "offset": 184},
+      {"id": 69, "name": "scoreboard_names", "wire": "indexed cstring", "offset": 188, "stride": 12, "capacity": 10}
+    ],
+    "consumer": "f2242 function-relative lines 2728-3104 consume component 18 row IDs, unsigned scores, names, count and alive population. Lines 3112-3394 append an alive viewer absent from the rows using the player's score. Matching the viewer's native flower ID selects its highlight.",
+    "format": "f2242 lines 3433-3505 convert unsigned score to f64, interpolate and call the original f637 number formatter.",
+    "range": "Server accumulation and ordering use saturating uint64. Native table scores saturate at UINT32_MAX. The auxiliary f32 player field is clamped to 0xffffff00, the largest float below 2^32; the native fallback rejects 2^32. Supplying self explicitly avoids f32 integer precision loss in its table row.",
+    "unknown": "Fields 64 (+92) and 67 (+180) also belong to component 18. Their gameplay meanings are unconfirmed and they are not emitted."
+  },
+  "runtimeEvidence": {
+    "probe": "tools/client/hel-scoreboard-probe.mjs",
+    "writer": "tests/native/hel_scoreboard_test.cpp --emit-fixtures",
+    "report": "reports/local/hel/scoreboard.json",
+    "method": "Only add function exports. Assert the frozen original Wasm SHA-256 and unchanged non-export sections, then execute original f1568, f783 and f650 using production C++ writer fixtures.",
+    "observed": [
+      "The world reader installs a single native component 18 before invoking its getter.",
+      "All ten slots have the expected IDs, unsigned scores, Unicode and long names.",
+      "UINT32_MAX table scores and the safe f32 fallback boundary survive parsing.",
+      "Updating fewer rows clears every obsolete slot and owned native string.",
+      "An empty table retains alive population zero; deleting the entity removes the native component registry entry."
+    ],
+    "limitations": "HUD drawing was not executed by this local reader probe. The link from component 18 to the original HUD is static consumer evidence."
+  },
+  "implementation": {
+    "world": "server/world/combat/deaths.cpp; server/world/visibility.cpp",
+    "publication": "server/world/world_snapshot.cpp; server/app/world_projection.cpp",
+    "wire": "server/wire/scoreboard_projection.hpp",
+    "tests": "world_hel_scoreboard; world_hel_scoreboard_native_protocol; world_social_session",
+    "performance": "Compute nine leaders from the player registry once per shared frozen world snapshot. Viewers emit at most ten rows only on change, use stable bounded aliases for distant leaders and never add distant world entities for the leaderboard. Alias slots are recycled through the existing acknowledged-deletion path."
+  }
+}

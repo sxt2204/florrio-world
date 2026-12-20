@@ -1,6 +1,8 @@
 #include "wire/identity.hpp"
+#include "wire/combat_projection.hpp"
 #include "wire/npc_projection.hpp"
 #include "wire/requests.hpp"
+#include "world/catalog_types.hpp"
 
 #include <array>
 #include <iomanip>
@@ -33,6 +35,7 @@ std::string hex(const std::vector<std::uint8_t>& bytes) {
 }
 
 void validate() {
+  rejects([] { wire::snap_transform_command(0); }, "Zero transform snap handle accepted");
   rejects([] { wire::npc_interaction_delta(0, 0); }, "Zero player accepted");
   rejects([] { wire::npc_interaction_delta(1, 1024); }, "Unsupported effect flags accepted");
   rejects([] { wire::npc_interaction_delta(1, 0, wire::AssemblerOffer{20, 0}); },
@@ -96,6 +99,15 @@ void fixtures() {
   emit("absorb", wire::absorb_result_command(150, 118, 7, true));
   emit("npc_chat", wire::npc_chat_command(
       {62, "Chat/Trader/Idle", 32769, 32770, core::Vec2{123.25, -456.75}, 2}));
+  emit("hel_wasp_source", wire::mob_appearance_delta(
+      32769, world::client_mob(world::Mob::wasp_hel)));
+  emit("hel_beetle_source", wire::mob_appearance_delta(
+      32769, world::client_mob(world::Mob::beetle_hel)));
+  emit("hel_wasp_missile_attached", wire::mob_projectile_appearance_delta(32770, 9, 32769, true));
+  emit("hel_wasp_missile_launched", wire::mob_projectile_appearance_delta(32770, 9, 32769, false));
+  emit("hel_beetle_pentagram", wire::mob_projectile_appearance_delta(32770, 10, 32769, false));
+  emit("hel_beetle_pentagram_style", wire::entity_style_delta(32770, {}, 7));
+  emit("hel_beetle_teleport", wire::snap_transform_command(32769));
   wire::GuestProfile profile;
   profile.token = "native-npc-account";
   profile.support_pin = "local-test";
@@ -103,11 +115,13 @@ void fixtures() {
   profile.experience = 1000000000;
   profile.trader_used_at = 1800000000.25;
   profile.oracle_used_at = 1800000100.25;
+  profile.hel_until = 1800003600.25;
   profile.crystal_energy_at = 1800000200.25;
   profile.crystal_energy_spent = 50000000;
   emit("profile", wire::profile_command(profile));
   profile.trader_used_at.reset();
   profile.oracle_used_at.reset();
+  profile.hel_until.reset();
   profile.crystal_energy_at.reset();
   emit("profile_empty", wire::profile_command(profile));
   std::cout << "}\n";

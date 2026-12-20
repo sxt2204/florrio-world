@@ -16,7 +16,8 @@ double WorldInstance::mob_speed_for(const MobBrain& brain, const EntityProfile& 
   if (mob.owner.valid()) {
     speed = value.mechanic("summonChaseSpeed", speed);
   }
-  if ((mob.mob == Mob::spider || mob.mob == Mob::spider_mecha) && mob.rarity >= Rarity::legendary) {
+  if ((mob.mob == Mob::spider || mob.mob == Mob::spider_mecha || mob.mob == Mob::spider_hel) &&
+      mob.rarity >= Rarity::legendary) {
     speed = value.mechanic("highRarityChaseSpeed", speed);
   }
   if (value.carry_mob != Mob::none && brain.carrying.valid()) {
@@ -125,6 +126,30 @@ void WorldInstance::move_mob(MobTargets& candidates, core::EntityId entity, Enti
 
 // Return whether to evaluate attacks after the chosen movement.
 bool WorldInstance::MobMotion::step(bool fleeing) {
+  if (brain.teleport_at > 0 && world.elapsed_ + 1e-9 >= brain.teleport_at) {
+    const auto destination = brain.teleport_destination;
+    bool teleported{};
+    if (!world.map_->mob_blocked(destination, mob.radius)) {
+      world.position_mob(candidates, *body, mob.radius, destination);
+      // The teleport itself has no swept contact trail between both points.
+      mob.previous_position = destination;
+      // Knockback was integrated before the AI pass. None of that old travel
+      // or steering velocity belongs to the new position's contact response.
+      mob.knockback = {};
+      mob.knockback_displacement = {};
+      brain.movement_velocity = {};
+      ++mob.teleport_revision;
+      teleported = true;
+      world.record("mob-teleport", entity, body->life, destination, 0, "teleport");
+    }
+    if (const auto* warning = world.store_.find(brain.teleport_warning)) {
+      world.record("death", warning->id, warning->life, warning->position, 0, "teleport-warning");
+    }
+    world.erase_entity(brain.teleport_warning);
+    brain.teleport_warning = {};
+    brain.teleport_at = 0;
+    if (teleported) return true;
+  }
   if (attack_motion() || follow_summoner() || follow_leader() || burrow()) {
     return true;
   }
@@ -182,7 +207,7 @@ void WorldInstance::MobMotion::advance_motion(core::Vec2 desired, double respons
     brain.wander_direction = brain.wander_direction * -1;
   }
   if (target_body &&
-      (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::mantis ||
+      (mob.mob == Mob::hornet || mob.mob == Mob::wasp || mob.mob == Mob::wasp_hel || mob.mob == Mob::mantis ||
        mob.mob == Mob::wasp_mecha || mob.mob == Mob::mecha_flower || mob.mob == Mob::scorpion ||
        mob.mob == Mob::crab || mob.mob == Mob::crab_mecha)) {
     // Garden-2 954582: the head already faces the flower while recoil is
@@ -246,7 +271,7 @@ bool WorldInstance::MobMotion::attack_motion() {
   }
 
   if (mob.rarity >= Rarity::super && world.elapsed_ < brain.special_until &&
-      (mob.mob == Mob::spider || mob.mob == Mob::spider_mecha)) {
+      (mob.mob == Mob::spider || mob.mob == Mob::spider_mecha || mob.mob == Mob::spider_hel)) {
     brain.movement_velocity = {};
     if (world.elapsed_ >= brain.special_started) {
       const double progress = std::clamp((world.elapsed_ - brain.special_started) /
@@ -935,16 +960,34 @@ void WorldInstance::MobMotion::pursue(bool fleeing) {
       break;
     }
     case MobPursuit::teleport: {
-      move(direction, 1.0);
-      if (world.elapsed_ >= brain.teleport_timer && distance < 520) {
+      approach(direction, behavior.mechanic("pursuitTurnRate", 1.4), distance / mob_dt);
+      if (brain.teleport_at <= 0 && world.elapsed_ >= brain.teleport_timer &&
+          distance < behavior.mechanic("teleportRange", 1800)) {
         brain.teleport_timer = world.elapsed_ + behavior.mechanic("teleportInterval", 5.0);
-        const auto target_radius =
-            world.profile(target_body->id) ? world.profile(target_body->id)->radius : player_radius;
-        const auto behind = target_body->position - direction * (target_radius + mob.radius + 8);
-        if (world.position_available(behind, mob.radius, entity,
-                                     world.prepare_mob_placement(&candidates.placement))) {
-          world.record("mob-teleport", entity, body->life, body->position, 0, "teleport");
-          world.position_mob(candidates, *body, mob.radius, behind);
+        const double windup = behavior.mechanic("teleportWindupSeconds", 1.25);
+        const auto* victim = world.profile(target_body->id);
+        const auto velocity = victim && mob_dt > 0
+                                  ? (target_body->position - victim->previous_position) / mob_dt
+                                  : core::Vec2{};
+        const auto destination = target_body->position +
+            velocity * behavior.mechanic("teleportPredictionSeconds", windup);
+        // This attack intentionally overlaps bodies. Only map geometry gates
+        // the destination; ordinary spawn-clearance would prevent hitting a flower.
+        if (!world.map_->mob_blocked(destination, mob.radius) &&
+            world.store_.size() < maximum_entities) {
+          brain.teleport_destination = destination;
+          brain.teleport_at = world.elapsed_ + windup;
+          brain.teleport_warning = world.spawn_effect_petal(
+              Petal::missile, mob.rarity, "Hel Beetle pentagram", destination, mob.radius, {},
+              windup + .1, mob.owner_life, mob.owner);
+          auto& warning = world.profiles_.at(brain.teleport_warning);
+          warning.native_projectile_type = 10;
+          warning.projectile_source = entity;
+          warning.hostile = !mob.owner.valid();
+          warning.damage = 0;
+          world.store_.find(brain.teleport_warning)->facing = {1, 0};
+          world.record("mob-teleport-warning", entity, body->life, destination, windup,
+                       "predicted-destination");
         }
       }
       break;

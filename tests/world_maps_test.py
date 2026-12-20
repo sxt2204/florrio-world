@@ -116,6 +116,15 @@ class FrozenWorldMapsTest(unittest.TestCase):
         for path in self.output.rglob("*.json"):
             self.assertEqual(path.read_bytes(), (other / path.relative_to(self.output)).read_bytes())
 
+    def test_factory_calibrated_pool_survives_regeneration(self):
+        entries = {e["mapId"]: e for e in self.index["maps"]}
+        factory = self.compiled(entries["factory"])
+        self.assertEqual(sum(o["mobs"] == "factory" for o in factory["spawnAreas"]), 8)
+        self.assertTrue(any(o["mobs"] == "assembler:1;" for o in factory["spawnAreas"]))
+        for name in ("garden", "br/factory"):
+            self.assertFalse(any(o["mobs"] == "factory"
+                                 for o in self.compiled(entries[name])["spawnAreas"]))
+
     def test_bad_original_dependency_fails_and_preserves_last_published_index(self):
         snapshot = self.directory / "damaged"
         shutil.copytree(SNAPSHOT / "embedded", snapshot / "embedded")

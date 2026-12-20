@@ -198,7 +198,7 @@ double WorldInstance::HealthPass::mitigate_player_hit(Hit hit, double amount) {
     // deferred by Sponge. Poison, projectiles and Sponge repayments do not.
     world.apply_petal_on_hit(body.life);
   }
-  // Salt reflects a share of incoming mob damage before mitigation.
+  // Salt reflects a share of incoming enemy damage before mitigation.
   for (const auto& slot : world.petal_slots_) {
     if (slot.owner_life != body.life || slot.kind != Petal::salt || !world.petal_enabled(slot)) {
       continue;
@@ -210,16 +210,27 @@ double WorldInstance::HealthPass::mitigate_player_hit(Hit hit, double amount) {
     if (behavior_value.ability != PetalAbility::reflect) {
       continue;
     }
-    const auto* attacker = world.store_.find(change.attacker);
-    const auto* attacker_profile = world.profile(change.attacker);
-    if (!attacker || !attacker_profile || attacker_profile->kind != EntityKind::mob) {
+    auto attacker_id = change.attacker;
+    bool enemy_flower = false;
+    if (change.cause != "salt-reflect" && world.map_->map_id() == "hel" &&
+        change.owner.valid() && change.owner != victim.owner) {
+      const auto* source = world.players_.find_life(change.attacker_life);
+      if (source && source->account == change.owner && source->phase == sim::PlayerPhase::alive) {
+        attacker_id = source->body;
+        enemy_flower = true;
+      }
+    }
+    const auto* attacker = world.store_.find(attacker_id);
+    const auto* attacker_profile = world.profile(attacker_id);
+    if (!attacker || !attacker_profile ||
+        (attacker_profile->kind != EntityKind::mob && !enemy_flower)) {
       continue;
     }
-    const double fraction = behavior_value.param("reflectFraction", 1.0);
+    const double fraction = enemy_flower ? 0.2 : behavior_value.param("reflectFraction", 1.0);
     DamageEvent reflect;
-    reflect.target = change.attacker;
+    reflect.target = attacker_id;
     reflect.attacker = body.id;
-    reflect.owner = change.owner;
+    reflect.owner = enemy_flower ? victim.owner : change.owner;
     reflect.attacker_life = body.life;
     reflect.amount = -amount * fraction;
     reflect.armor_pierce = 1.0;

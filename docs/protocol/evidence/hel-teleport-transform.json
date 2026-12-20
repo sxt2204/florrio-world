@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+  "source": {
+    "wasm": "reference/52618cae/client.wasm",
+    "wat": "reference/52618cae/evidence/protocol/new.wat.gz",
+    "watGzipSha256": "384ba67c413e319ccdf834f3692556850b6c13e768c2736f8788f60046f5d61c"
+  },
+  "serverCommands": {
+    "snap_transform": 83
+  },
+  "serverPayloads": {
+    "snap_transform": [
+      "I"
+    ]
+  },
+  "dispatch": {
+    "build": "52618cae",
+    "function": 2418,
+    "lines": [
+      39754,
+      39867
+    ],
+    "label": 12,
+    "sha256": "fec45feff2280c3d8c939c07fe81754a536224ba69adc187dbbc8c77e3a3ea99"
+  },
+  "functions": {
+    "ordinaryUpdate": {
+      "function": 1251,
+      "lines": 562,
+      "sha256": "43b2ae3007affaf651902013c9e25b93bd54b9d730dd4f71b4502c74b92b9109"
+    },
+    "snap": {
+      "function": 2547,
+      "lines": 234,
+      "sha256": "af234c434077de91d94b927d0cd0e17df946aa4a289dbeb4031348f4a73d8bb0"
+    },
+    "interpolatedPosition": {
+      "function": 2548,
+      "lines": 428,
+      "sha256": "550eab00837b62c028b0bdfee9598e1aafbdd30f93fa967cfb7b69204cf63934"
+    }
+  },
+  "semantics": {
+    "entityLookup": "Resolve typed entity handle and require its current generation before reading transform at entity+84.",
+    "ordinaryInterpolationMilliseconds": 120,
+    "pending": {
+      "x": 160,
+      "xPresent": 168,
+      "y": 176,
+      "yPresent": 184,
+      "angle": 192,
+      "anglePresent": 200
+    },
+    "interpolation": {
+      "x": {
+        "start": 64,
+        "target": 72,
+        "timestamp": 80
+      },
+      "y": {
+        "start": 96,
+        "target": 104,
+        "timestamp": 112
+      },
+      "angle": {
+        "start": 128,
+        "target": 136,
+        "timestamp": 144
+      }
+    },
+    "snap": "Consume pending coordinates and angle, clear their presence bytes, then copy each interpolation target to its start.",
+    "ordering": "The same snapshot carries position records before embedded snap_transform; a durable teleport revision survives skipped simulation publications."
+  },
+  "runtime": {
+    "path": "docs/protocol/npc-runtime-52618cae.json",
+    "sample": "hel-beetle-native-instant-teleport",
+    "probe": "tools/client/npc-protocol-probe.mjs",
+    "instrumentation": "Exports section only; all other Wasm sections are asserted byte-identical."
+  }
+}

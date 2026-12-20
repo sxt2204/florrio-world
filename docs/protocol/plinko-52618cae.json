@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "source": {
+    "binary": "reference/52618cae/client.wasm",
+    "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+    "nativeProbe": "tools/client/plinko-protocol-probe.mjs",
+    "nativeSamples": "docs/protocol/plinko-runtime-52618cae.json",
+    "wiki": "reference/wiki/en/areas/Plinko.md",
+    "method": "Focused original sender/result/inventory consumer review and export-section-only runtime instrumentation with C++ wire fixtures."
+  },
+  "clientCommands": { "plinko": 12 },
+  "clientPayloads": { "plinko": ["varuint", "descriptor"] },
+  "serverCommands": { "plinko_result": 61 },
+  "serverPayloads": {
+    "plinko_result": ["varuint", "optional_u16", "varuint", "varuint", "varuint", "varuint", "varuint", "varuint", "varuint", "varuint", "varuint", "varuint"]
+  },
+  "nativeFunctions": {
+    "request": 725,
+    "dispatcher": 2418,
+    "availableInventory": 1221,
+    "profileReader": 2545,
+    "animation": 3981,
+    "bucketRenderer": 3993,
+    "initialization": 1633
+  },
+  "layout": {
+    "request": "Roll ID varuint followed by a petal descriptor; Chip type is75 and valid client rarities are0..7.",
+    "result": "Roll ID varuint, optional raw little-endian uint16 path, then exactly ten rarity payout varuints.",
+    "optional_u16": "One packed boolean byte; bit0 false omits the uint16, true includes the next two unrotated LE bytes.",
+    "path": "Sixteen left/right steps, read low bit first; each set bit moves right. Bucket index equals path popcount.",
+    "multipliersAddress": 4430144,
+    "multipliers": [500, 20, 5, 3, 2, 0, 1, 1, 1, 1, 1, 0, 2, 3, 5, 20, 500],
+    "pendingEntryBytes": 88,
+    "pendingEntry": { "requestRoll": 0, "descriptor": 4, "resultRoll": 8, "path": 12, "pathPresent": 14, "payouts": 16, "received": 56 },
+    "availableInventory": "f1221 subtracts one per unresolved matching stake, then subtracts the matching result payout after resolution until the native landing animation retires that entry. Payout fields therefore contain winnings, not inventory balances.",
+    "rollId": "f725 increments global5401488 for each click; reliable operation identity must additionally include the logical document namespace."
+  },
+  "distribution": { "0": 8736, "1": 51766, "2": 3640, "3": 1120, "5": 240, "20": 32, "500": 2 },
+  "coverage": [
+    "Original f725 emits four concurrent requests with expected roll IDs and descriptors.",
+    "Original f2418 consumes C++ jackpot, Super, loss and rejected-result fixtures with exact boundaries.",
+    "Original f2545 applies C++ inventory profiles between results; f1221 keeps each unlanded payout withheld without double-counting concurrent rolls.",
+    "Every non-export Wasm section remains byte-identical; the browser canvas and complete landing animation are outside this probe."
+  ]
+}

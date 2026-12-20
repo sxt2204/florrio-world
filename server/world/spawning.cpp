@@ -612,6 +612,7 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
   if (rarity >= Rarity::super) rare_mob_ids_.insert(entity);
   if (kind == Mob::gambler) {
     value.npc_next_chat = elapsed_ + 30 + rng_.unit(core::RngStream::effects) * 30;
+    configure_npc_equipment(entity);
   }
   value.damage = rules.damage.value_or(0.0);
   if (rules.attributes.contains("damage_lightning")) {
@@ -665,13 +666,28 @@ core::EntityId WorldInstance::spawn_mob_with_radius(Mob kind, Rarity rarity, cor
       // Body segments have no catalogue stat rows (status: missing); they
       // inherit the head's complete health, damage and armor instead.
       const double segment_health = std::max(1.0, value.max_health);
-      for (int part = 1; part < behavior_value.segment_count; ++part) {
+      int count = behavior_value.segment_count;
+      if (kind == Mob::centipede_hel && rarity <= Rarity::rare &&
+          rng_.unit(core::RngStream::ecology) < behavior_value.mechanic("massiveSegmentChance", .01)) {
+        // The wiki establishes the rare 50-link ceiling. The chance and
+        // distribution are explicit local settings until a capture recovers them.
+        const int maximum = std::clamp(static_cast<int>(
+            behavior_value.mechanic("massiveSegmentMax", 50)), count, 50);
+        if (maximum > count) {
+          count += 1 + static_cast<int>(rng_.unit(core::RngStream::ecology) * (maximum - count));
+        }
+      }
+      for (int part = 1; part < count && store_.size() < maximum_entities; ++part) {
         const double segment_radius =
             kind == Mob::centipede_hel ? sample_mob_radius(kind, rarity) : radius;
         const double spacing = (previous_radius + segment_radius) *
                                (centipede ? 1 / 1.1 : kind == Mob::leech ? .8 : 1);
         std::optional<core::Vec2> segment_position;
-        if (linked) {
+        if (kind == Mob::centipede_hel) {
+          const auto candidate = previous + direction * spacing;
+          if (map_->mob_blocked(candidate, segment_radius)) break;
+          segment_position = candidate;
+        } else if (linked) {
           // Bend around walls and other bodies before falling back to a
           // nearby free point. Only the immediate predecessor may overlap.
           for (int i = 0; i < 16; ++i) {

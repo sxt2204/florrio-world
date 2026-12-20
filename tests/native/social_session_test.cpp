@@ -252,7 +252,8 @@ void clear(std::initializer_list<Client*> clients) {
 void drain(std::initializer_list<Client*> clients) {
   for (auto* client : clients) client->poll();
 }
-std::optional<wire::SocialSquadProjection> squad_update(const std::vector<Bytes>& frames) {
+std::optional<wire::SocialSquadProjection> squad_update(const std::vector<Bytes>& frames,
+                                                       std::uint32_t* handle = nullptr) {
   std::optional<wire::SocialSquadProjection> result;
   for (const auto& frame : frames) {
     wire::Reader reader(frame);
@@ -264,7 +265,8 @@ std::optional<wire::SocialSquadProjection> squad_update(const std::vector<Bytes>
     const auto deleted = projection.varuint();
     (void)projection.take(transport::snapshot_deletion_prefix_bytes + deleted * 4 +
                           transport::snapshot_entity_prefix_bytes);
-    if (!projection.u32() || projection.u8() != wire::protocol::entity_header::xor_mask ||
+    const auto entity = projection.u32();
+    if (!entity || projection.u8() != wire::protocol::entity_header::xor_mask ||
         projection.varuint() != wire::protocol::tags::end ||
         (projection.varuint() ^ wire::protocol::tags::xor_mask) !=
             wire::protocol::entity_field::squad_member_flowers) continue;
@@ -294,6 +296,7 @@ std::optional<wire::SocialSquadProjection> squad_update(const std::vector<Bytes>
     require(projection.varuint() == wire::protocol::tags::end,
             "Squad projection contained an unexpected field");
     result = std::move(value);
+    if (handle) *handle = entity;
   }
   return result;
 }
@@ -740,6 +743,89 @@ world::GardenMap map(std::string_view id) {
     "spawn":[512,512],"collision":[],"spawnAreas":[],
     "checkpoints":[],"warps":[],"respawnAreas":[]})");
 }
+void hel_forbids_squads(const std::filesystem::path& path) {
+  florr::store::Guests guests(path);
+  const auto catalog = std::make_shared<const world::WorldCatalog>(world::WorldCatalog::load(
+      std::filesystem::path(WORLD_SOURCE_ROOT) / "data/catalog/catalog.json"));
+  world::WorldInstance garden(core::WorldInstanceId(1), map("garden"), 1, catalog);
+  world::WorldInstance hel(core::WorldInstanceId(2), map("hel"), 2, catalog);
+  app::WorldRouter router(garden, catalog);
+  app::Sessions sessions(guests, &garden, "hel-social", &router);
+  auto alice = named(sessions, guests, "Alice");
+  auto bob = named(sessions, guests, "Bobby");
+  for (auto* client : {alice.get(), bob.get()}) client->control(client_command::ready, {1});
+  garden.step(.05);
+  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+  bob->control(client_command::squad_accept);
+  std::uint32_t squad_handle{};
+  require(squad_update(alice->poll(), &squad_handle).has_value() && squad_handle,
+          "Cannot create native squad projection before entering Hel");
+  router.remember(bob->session.account(), hel);
+  require(sessions.reward_squad(bob->session.account()).empty(),
+          "Hel must immediately block reward sharing before reconciliation");
+  bob->poll();
+  const auto departed = alice->poll();
+  bool deleted_squad{};
+  for (const auto& frame : departed) {
+    wire::Reader reader(frame);
+    if (reader.u8() != transport::world_snapshot) continue;
+    (void)reader.varuint(); (void)reader.varuint(); (void)reader.varuint();
+    wire::Reader projection(reader.take(reader.varuint()));
+    const auto count = projection.varuint();
+    (void)projection.take(transport::snapshot_deletion_prefix_bytes);
+    for (std::uint32_t i = 0; i < count; ++i) deleted_squad |= projection.u32() == squad_handle;
+  }
+  require(deleted_squad && sessions.reward_squad(alice->session.account()).empty(),
+          "Entering Hel must dissolve the remaining singleton and delete its native squad component");
+  clear({alice.get(), bob.get()});
+  for (auto* client : {alice.get(), bob.get()}) {
+    const auto target = client == alice.get() ? "Bobby" : "Alice";
+    client->control(client_command::squad_invite, wire::Writer{}.cstring(target).bytes);
+    client->poll();
+    require(client->consumer.localized("Chat/CommandError/SquadsNotAllowedInThisMode"),
+            "Invitations must reject either sender or recipient being in Hel");
+  }
+  bob->slash("/squad-create");
+  bob->control(client_command::squad_accept);
+  bob->poll();
+  require(bob->consumer.localized("Chat/Squad/Error/NotAllowed") &&
+              sessions.reward_squad(bob->session.account()).empty(),
+          "Explicit create and accept must not create a squad in Hel");
+  // Bob is not a squad member while holding this invitation. Entering Hel
+  // must invalidate it even if he returns before pressing Accept.
+  router.remember(bob->session.account(), garden);
+  clear({alice.get(), bob.get()});
+  alice->control(client_command::squad_invite, wire::Writer{}.cstring("Bobby").bytes);
+  bob->poll();
+  require(bob->consumer.localized("UI/Squad/Invited2", {"Alice"}),
+          "Cannot create pending non-member invitation");
+  router.remember(bob->session.account(), hel);
+  bob->poll();
+  router.remember(bob->session.account(), garden);
+  clear({bob.get()});
+  bob->control(client_command::squad_accept);
+  bob->poll();
+  require(bob->consumer.localized("Chat/Squad/Error/InviteExpired") &&
+              sessions.reward_squad(bob->session.account()).empty(),
+          "Visiting Hel must discard a pending invitation held by a non-member");
+
+  florr::store::Guests auto_guests(":memory:");
+  app::Sessions automatic(auto_guests, &hel);
+  auto first = named(automatic, auto_guests, "First");
+  auto second = named(automatic, auto_guests, "Second");
+  wire::PlayerSettings settings;
+  settings.auto_join_squads = true;
+  for (auto* client : {first.get(), second.get()}) {
+    client->settings(settings);
+    client->control(client_command::ready, {1});
+  }
+  hel.step(.05);
+  drain({first.get(), second.get()});
+  require(automatic.reward_squad(first->session.account()).empty() &&
+              automatic.reward_squad(second->session.account()).empty(),
+          "Hel must disable automatic squad matching");
+}
+
 void automatic_squads(const std::filesystem::path& path) {
   wire::PlayerSettings automatic, manual;
   automatic.auto_join_squads = true;
@@ -1518,6 +1604,7 @@ int main() {
     pooled_handoff(temporary.path / "handoff.sqlite");
     replaced_document(temporary.path / "replacement.sqlite");
     automatic_squads(temporary.path / "automatic.sqlite");
+    hel_forbids_squads(temporary.path / "hel-squads.sqlite");
     configurable_squad_levels(temporary.path / "configured-levels.sqlite");
     cross_map_channels(temporary.path / "maps.sqlite");
     guild_tag_cache_invalidation(temporary.path / "guild-tags.sqlite");

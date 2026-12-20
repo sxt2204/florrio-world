@@ -32,7 +32,7 @@ TRANSPORT_MEMBERS = (
 )
 HEADER_MEMBERS = ('xor_mask', 'full', 'arriving', 'skip_component_list',
                   'component_bitmask', 'extended')
-COMMAND_WIRE_TYPES = WIRE_TYPES | {'blob', 'packed_bool'}
+COMMAND_WIRE_TYPES = WIRE_TYPES | {'blob', 'packed_bool', 'optional_u16'}
 
 
 def _freeze(value):

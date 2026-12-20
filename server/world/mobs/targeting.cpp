@@ -167,9 +167,9 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
                   : target_profile->kind == EntityKind::player ||
                         (target_profile->kind == EntityKind::mob &&
                          (is_friendly_body(*target_profile) ||
-                          (mob.mob == Mob::mecha_flower &&
+                          ((mob.mob == Mob::mecha_flower || mob.mob == Mob::gambler) &&
                            target_profile->map_object == MapObjectKind::none &&
-                           !is_mecha_mob(target_profile->mob) &&
+                           (mob.mob == Mob::gambler || !is_mecha_mob(target_profile->mob)) &&
                            behavior(target_profile->mob).aggro != MobAggro::npc &&
                            behavior(target_profile->mob).aggro != MobAggro::object))) ||
                         honey_target(brain.target, *target_profile));
@@ -264,7 +264,8 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
   }
   if (!target && can_aggro && pyramid_illuminated(body->position, mob.radius) &&
       (!candidates.player_targets.empty() || !candidates.summoned_targets.empty() ||
-       (mob.mob == Mob::mecha_flower && !candidates.non_mecha_targets.empty())) &&
+       (mob.mob == Mob::mecha_flower && !candidates.non_mecha_targets.empty()) ||
+       mob.mob == Mob::gambler) &&
       (value.aggro == MobAggro::aggressive || brain.aggro ||
        (value.mechanics.contains("sightAggroMinRarity") &&
         client_rarity(mob.rarity) >= value.mechanic("sightAggroMinRarity")) ||
@@ -274,7 +275,7 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
     const double target_radius_factor = value.mechanic("aggroIncludesTargetRadius", 0);
     const auto consider = [&](const sim::Body& candidate, const EntityProfile& target_profile,
                               double visibility) {
-      if (!candidate.alive || target_profile.health <= 0) {
+      if (candidate.id == entity || !candidate.alive || target_profile.health <= 0) {
         return;
       }
       const auto offset = candidate.position - body->position;
@@ -294,7 +295,8 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
       consider(*player.body, *player.profile, player.visibility);
     }
     if (!candidates.summoned_targets.empty() ||
-        (mob.mob == Mob::mecha_flower && !candidates.non_mecha_targets.empty())) {
+        (mob.mob == Mob::mecha_flower && !candidates.non_mecha_targets.empty()) ||
+        mob.mob == Mob::gambler) {
       const double query_radius =
           radius + std::max(0.0, target_radius_factor - 1) * targets.maximum_radius();
       targets.query(core::aabb_around(body->position, query_radius), candidates.nearby_targets);
@@ -311,7 +313,20 @@ const sim::Body* WorldInstance::select_mob_target(MobTargets& candidates, core::
           }
         }
       };
-      consider_mobs(candidates.summoned_targets);
+      if (mob.mob == Mob::gambler) {
+        for (const auto slot : candidates.nearby_targets) {
+          const auto* other = store_.find_slot(slot);
+          const auto* other_profile = other ? profile(other->id) : nullptr;
+          if (other && other_profile && other_profile->kind == EntityKind::mob &&
+              other_profile->map_object == MapObjectKind::none &&
+              behavior(other_profile->mob).aggro != MobAggro::npc &&
+              behavior(other_profile->mob).aggro != MobAggro::object) {
+            consider(*other, *other_profile, 1);
+          }
+        }
+      } else {
+        consider_mobs(candidates.summoned_targets);
+      }
       if (mob.mob == Mob::mecha_flower) {
         consider_mobs(candidates.non_mecha_targets);
       }

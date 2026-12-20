@@ -4,6 +4,7 @@
 #include "wire/npc_projection.hpp"
 #include "wire/projection.hpp"
 #include "wire/pyramid_projection.hpp"
+#include "wire/scoreboard_projection.hpp"
 #include "world/level_stats.hpp"
 
 #include <algorithm>
@@ -185,9 +186,19 @@ void clear_entity_cache(LogicalSession& state) {
   state.last_npc_interaction.clear();
   state.last_unique_cooldowns.reset();
   state.last_shop_projection.reset();
+  state.last_hel_scoreboard.clear();
+}
+
+void clear_hel_scoreboard(LogicalSession& state, std::vector<std::uint32_t>& deleted) {
+  if (state.hel_scoreboard_handle) deleted.push_back(state.hel_scoreboard_handle);
+  for (const auto& [body, handle] : state.hel_score_handles) deleted.push_back(handle);
+  state.hel_scoreboard_handle = 0;
+  state.hel_score_handles.clear();
+  state.last_hel_scoreboard.clear();
 }
 
 void collect_region_deletions(LogicalSession& state, std::vector<std::uint32_t>& deleted) {
+  clear_hel_scoreboard(state, deleted);
   deleted.insert(deleted.end(), state.portal_handles.begin(), state.portal_handles.end());
   state.portal_handles.clear();
   for (const auto& [entity, handle] : state.wire_handles) {
@@ -215,6 +226,49 @@ void check_projection_capacity(const LogicalSession& state, std::size_t addition
 }
 
 namespace {
+void append_hel_scoreboard(LogicalSession& state, std::vector<Bytes>& records,
+                          std::vector<std::uint32_t>& deleted, bool force = false) {
+  const auto world = published_world(state);
+  if (world->map().map_id() != "hel") {
+    clear_hel_scoreboard(state, deleted);
+    return;
+  }
+  const auto board = world->hel_scoreboard();
+  if (!state.hel_scoreboard_handle) state.hel_scoreboard_handle = state.allocate_handle();
+  std::vector<wire::ScoreboardEntry> rows;
+  rows.reserve(wire::scoreboard_capacity);
+  for (const auto& entry : board.leaders) {
+    std::uint32_t handle = state.entity_handle;
+    if (entry.body != state.body) {
+      auto [alias, added] = state.hel_score_handles.try_emplace(entry.body, 0);
+      if (added) alias->second = state.allocate_handle();
+      handle = alias->second;
+    }
+    rows.push_back({handle, wire::native_score(entry.score), entry.name});
+  }
+  // Supply the viewer as the tenth row when outside the leaders. The native
+  // fallback can also append it, but its f32 score loses integer precision.
+  const auto self = world->view(state.body);
+  if (self && self->alive && std::ranges::none_of(board.leaders, [&](const auto& entry) {
+        return entry.body == state.body;
+      })) {
+    rows.push_back({state.entity_handle, wire::native_score(self->hel_score), self->name});
+  }
+  // These are table identities, not extra world entities outside the AOI.
+  std::erase_if(state.hel_score_handles, [&](const auto& alias) {
+    if (std::ranges::any_of(board.leaders, [&](const auto& entry) {
+          return entry.body == alias.first && entry.body != state.body;
+        })) return false;
+    deleted.push_back(alias.second);
+    return true;
+  });
+  auto update = wire::scoreboard_delta(state.hel_scoreboard_handle, rows, board.alive);
+  if (force || update != state.last_hel_scoreboard) {
+    records.push_back(update);
+    state.last_hel_scoreboard = std::move(update);
+  }
+}
+
 wire::Equipment projected_equipment(const LogicalSession& state,
                                     const world::WorldEntityView& entity) {
   if (entity.npc_equipment) {
@@ -392,9 +446,11 @@ std::uint32_t handle_for(LogicalSession& state, const world::WorldEntityView& en
   if (found != state.wire_handles.end()) {
     return found->second;
   }
-  const auto handle = state.allocate_handle(entity.kind == world::EntityKind::petal &&
-                                                entity.petal == world::Petal::card
-                                            ? std::optional{entity.card_suit} : std::nullopt);
+  const auto handle = state.allocate_handle(
+      entity.kind == world::EntityKind::petal && entity.petal == world::Petal::card
+          ? std::optional{entity.card_suit} : std::nullopt,
+      entity.kind == world::EntityKind::petal && entity.petal == world::Petal::domino
+          ? entity.domino_tile : std::nullopt);
   state.wire_handles.emplace(id, handle);
   return handle;
 }
@@ -534,6 +590,7 @@ std::uint8_t render_layer(const world::WorldEntityView& entity) {
     return 2;
   }
   if (entity.native_projectile_type) {
+    if (entity.native_projectile_type == 10) return 7;
     return entity.native_projectile_type == 5 || entity.native_projectile_type == 8 ? 11 : 14;
   }
   using Kind = world::EntityKind;
@@ -655,6 +712,9 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(death_source_record(state));
     }
     if (entity.kind == Kind::player) {
+      if (published_world(state)->map().map_id() == "hel") {
+        records.push_back(wire::player_score_delta(handle, entity.hel_score));
+      }
       records.push_back(wire::mana_delta(handle, entity.mana, entity.max_mana));
       records.push_back(wire::player_orbit_speed_delta(handle, entity.orbit_speed));
       records.push_back(
@@ -773,6 +833,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
   }
   append_petal_slots(state, records);
   append_npc_interaction(state, records, true);
+  append_hel_scoreboard(state, records, state.pending_deletions, true);
   if (const auto* body = world->bodies().find(player->body)) {
     state.entity_x = static_cast<float>(body->position.x);
     state.entity_y = static_cast<float>(body->position.y);
@@ -786,7 +847,7 @@ std::vector<Bytes> world_baseline_records(LogicalSession& state, PhaseDurations&
 }
 
 std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& phases,
-                                       PublishViews& views) {
+                                       PublishViews& views, std::vector<Bytes>& commands) {
   const auto world = published_world(state);
   std::vector<Bytes> records;
   std::vector<std::uint32_t> deleted;
@@ -857,6 +918,9 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
       }
     }
     if (entity.kind == world::EntityKind::player) {
+      if (last->hel_score != entity.hel_score && world->map().map_id() == "hel") {
+        records.push_back(wire::player_score_delta(handle, entity.hel_score));
+      }
       if (last->petal_reload_multiplier != entity.petal_reload_multiplier) {
         records.push_back(
             wire::player_reload_multiplier_delta(handle, entity.petal_reload_multiplier));
@@ -943,12 +1007,18 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
     if (last->radius != entity.radius) {
       records.push_back(wire::radius_delta(handle, static_cast<float>(entity.radius)));
     }
-    if (last->position != entity.position ||
+    const bool teleported = last->teleport_revision != entity.teleport_revision;
+    if (teleported || last->position != entity.position ||
         last->projectile_attached != entity.projectile_attached ||
         !(last->projectile_offset == entity.projectile_offset) ||
         ((last->facing != entity.facing || last->kind != entity.kind) &&
          wire_angle(*last) != wire_angle(entity))) {
       records.push_back(wire::position_delta(project_transform(handle, entity)));
+    }
+    if (teleported) {
+      // Native command83 consumes these pending coordinates and collapses the
+      // 120 ms transform interpolation. The snapshot writes commands after records.
+      commands.push_back(wire::snap_transform_command(handle));
     }
     if (entity.kind == world::EntityKind::player &&
         (last->mana != entity.mana || last->max_mana != entity.max_mana)) {
@@ -1068,6 +1138,7 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
       state.follow_pending = false;
     }
   }
+  append_hel_scoreboard(state, records, deleted);
   if (deleted.empty() && records.empty()) {
     return {};
   }

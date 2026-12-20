@@ -190,7 +190,7 @@ void selected_snapshot_preserves_baseline_and_deltas() {
   const auto player = *instance.players().find_account(account);
   instance.bodies().find(instance.players().find_account(teammate)->body)->position = {3800, 3800};
   auto mob = instance.spawn_mob_from_catalog(world::Mob::centipede,
-                                             world::Rarity::rare, {1400, 1400});
+                                             world::Rarity::rare, {1400, 1000});
   instance.spawn_petal_from_catalog(player.life, world::Petal::cog,
                                     world::Rarity::common, {1800, 1400}, 100, 0);
   instance.spawn_npc(world::MapObjectKind::titan, world::Rarity::unique, {700, 512});
@@ -203,6 +203,11 @@ void selected_snapshot_preserves_baseline_and_deltas() {
   live.playing = true;
   live.squad_accounts = {teammate};
   for (int tick = 0; tick < 20; ++tick) {
+    if (tick == 1) {
+      check(live.last_entities.contains(mob),
+            "teleport fixture must already be visible before its revision changes");
+      ++instance.profile(mob)->teleport_revision;
+    }
     const auto center = std::as_const(instance).bodies().find(player.body)->position;
     const auto extents = app::world_interest_extents(live);
     auto ids = instance.interest_ids(center, extents);
@@ -225,10 +230,11 @@ void selected_snapshot_preserves_baseline_and_deltas() {
     auto frozen = live;
     frozen.publication_snapshot = &snapshot;
     app::PhaseDurations phases;
+    std::vector<app::Bytes> expected_commands, actual_commands;
     app::PublishViews live_views{app::published_world(live)};
     const auto expected = tick == 0
         ? app::world_baseline_records(live, phases, false, live_views)
-        : app::world_delta_records(live, phases, live_views);
+        : app::world_delta_records(live, phases, live_views, expected_commands);
     // The producer moves on before the consumer reads any frozen value.
     instance.bodies().find(player.body)->position.x += 40;
     if (tick == 2) {
@@ -239,8 +245,12 @@ void selected_snapshot_preserves_baseline_and_deltas() {
     app::PublishViews frozen_views{app::published_world(frozen)};
     const auto actual = tick == 0
         ? app::world_baseline_records(frozen, phases, false, frozen_views)
-        : app::world_delta_records(frozen, phases, frozen_views);
+        : app::world_delta_records(frozen, phases, frozen_views, actual_commands);
     check(actual == expected, "selected snapshot changed baseline/delta protocol records");
+    check(actual_commands == expected_commands,
+          "selected snapshot changed native teleport commands");
+    if (tick == 1) check(expected_commands.size() == 1,
+                         "selected snapshot lost the durable teleport revision");
     check(live.wire_handles == frozen.wire_handles &&
               live.pending_deletions == frozen.pending_deletions,
           "selected snapshot changed handle allocation or deletion order");
@@ -284,13 +294,24 @@ void saturated_pool_does_not_block_publication() {
   Fixture fixture;
   fixture.router.register_map(std::make_shared<const world::GardenMap>(map("desert")));
   auto* other = fixture.router.admin_world("desert");
-  other->spawn_mob(world::Mob::rock, {1200, 1200}, 20, 0);
-  fixture.primary.spawn_mob(world::Mob::rock, {1200, 1200}, 20, 0);
+  const auto account = fixture.client.session.account();
   std::promise<void> callback_waiting;
   auto pending = callback_waiting.get_future();
   std::atomic<unsigned> effects{};
   const auto owner = std::this_thread::get_id();
   for (auto* instance : {&fixture.primary, other}) {
+    if (!instance->players().find_account(account)) {
+      instance->enqueue_loadout(account, {});
+      instance->enqueue_join(account, core::ConnectionId(1000));
+      instance->step(.05);
+    }
+    const auto life = instance->players().find_account(account)->life;
+    const auto mob = instance->spawn_mob(world::Mob::rock, {1200, 1200}, 20, 1);
+    instance->profile(mob)->armor = 0;
+    const auto shot = instance->spawn_entity(world::EntityKind::projectile, "Reward fixture",
+                                             {1200, 1200}, 1, 1, account, life);
+    instance->profile(shot)->damage = 1;
+    instance->profile(shot)->lifetime = instance->elapsed() + 1;
     instance->set_base_drop_multiplier_handler([&] {
       check(std::this_thread::get_id() == owner, "callback escaped the session owner");
       ++effects;

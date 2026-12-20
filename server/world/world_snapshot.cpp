@@ -11,6 +11,7 @@ WorldSnapshot::WorldSnapshot(const WorldInstance& world, std::uint64_t event_flo
       revision_(world.map_revision()), cursor_(world.event_cursor()), elapsed_(world.elapsed()),
       changing_(world.pyramid_changing()), selected_(selection.has_value()), grid_(map_->bounds()) {
   world.prepare_visibility();
+  hel_scoreboard_ = world.hel_scoreboard();
   slots_.resize(world.profiles_.slot_count());
   if (selection) {
     // An observer's previous handles can name a retired generation. Mark
@@ -200,6 +201,8 @@ std::size_t WorldSnapshot::owned_bytes() const {
                                        4 * sizeof(void*)) +
                       events_.size() * sizeof(WorldEvent) + petals_.capacity() * sizeof(PetalStateView);
   for (const auto& view : views_) bytes += view.name.capacity();
+  bytes += hel_scoreboard_.leaders.capacity() * sizeof(HelScoreEntry);
+  for (const auto& leader : hel_scoreboard_.leaders) bytes += leader.name.capacity();
   for (const auto& [account, value] : players_) {
     (void)account;
     bytes += value.talents.size() * (sizeof(std::uint32_t) + 4 * sizeof(void*));

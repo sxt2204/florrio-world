@@ -763,9 +763,16 @@ void summoned_mob_deaths_do_not_roll_loot() {
           }), "summon death still records the native death event");
   }
   const auto wild = world->spawn_mob_from_catalog(w::Mob::beetle, w::Rarity::common, {4500, 4500});
-  world->profile(wild)->health = 0;
+  world->profile(wild)->armor = 0;
+  const auto shot = world->spawn_entity(w::EntityKind::projectile, "Reward fixture",
+      {4500, 4500}, 1, 1, player(*world).account, player(*world).life);
+  world->profile(shot)->damage = world->profile(wild)->health;
+  world->profile(shot)->lifetime = world->elapsed() + 1;
   world->step(.05);
-  check(!world->drops().empty(), "wild mobs retain their normal environmental-death loot rolls");
+  check(!world->profile(wild) && !world->drops().empty() &&
+            std::ranges::all_of(world->drops(), [&](const auto& drop) {
+              return drop.owner == player(*world).account;
+            }), "a player defeating a wild mob retains its normal private loot rolls");
 }
 
 void leaf_rate_and_owner() {

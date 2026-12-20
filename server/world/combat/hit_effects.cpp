@@ -217,7 +217,8 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
       world.record("second-chance", body.id, body.life, body.position, talent.second_chance_seconds,
                    "fatal-damage", change.attacker, victim.owner, body.life);
     }
-    if (amount >= before && !world.petals_disabled(body.life, Petal::bandage)) {
+    if (amount >= before && (world.flower_appearance(body.life) & 512u) == 0 &&
+        !world.petals_disabled(body.life, Petal::bandage)) {
       const PetalRarityRules* bandage = nullptr;
       std::optional<std::size_t> bandage_slot;
       double duration = 0;
@@ -292,6 +293,9 @@ void WorldInstance::HealthPass::commit_damage(Hit hit, double amount, bool digge
       world.super_damage_[change.target][change.owner] += -applied;
     }
     credit_damage(hit, applied, digger_attack);
+  } else if (victim.kind == EntityKind::player &&
+             world.pvp_target(change.owner, victim)) {
+    credit_damage(hit, applied, false);
   }
   if (change.lifesteal > 0 && change.attacker.valid()) {
     const double healed = -applied * change.lifesteal;
@@ -315,13 +319,15 @@ void WorldInstance::HealthPass::credit_damage(Hit hit, double applied, bool digg
     if (flower_profile && flower_profile->status.undead(world.elapsed_)) {
       return;
     }
-    world.contributions_[change.target][change.owner] += -applied;
-    if (auto* ant = world.mob_brains_.find(change.target);
-        ant && ant->summoner_kind == Mob::fire_ant_burrow && world.profile(ant->summoner)) {
-      // The burrow has no damageable body. Hits on its own swarm carry the
-      // contribution and killer attribution through to its eventual reward.
-      world.contributions_[ant->summoner][change.owner] += -applied;
-      world.last_damage_[ant->summoner] = change;
+    if (hit.victim.kind == EntityKind::mob) {
+      world.contributions_[change.target][change.owner] += -applied;
+      if (auto* ant = world.mob_brains_.find(change.target);
+          ant && ant->summoner_kind == Mob::fire_ant_burrow && world.profile(ant->summoner)) {
+        // The burrow has no damageable body. Hits on its own swarm carry the
+        // contribution and killer attribution through to its eventual reward.
+        world.contributions_[ant->summoner][change.owner] += -applied;
+        world.last_damage_[ant->summoner] = change;
+      }
     }
     const auto* attacking_petal = world.profile(change.attacker);
     const auto* flower = world.players_.find_life(change.attacker_life);

@@ -152,6 +152,12 @@ PetalRarityRules parse_petal_rarity(const core::JsonValue& object, Rarity expect
     };
     rules.health4 = suits("health4");
     rules.damage4 = suits("damage4");
+    if (const auto* range = attributes->find("damage_range")) {
+      if (!range->is_array() || range->size() != 2) {
+        throw core::JsonError("Petal damage range must have two values");
+      }
+      rules.damage_range = std::array{range->at(0).as_number(), range->at(1).as_number()};
+    }
   }
   rules.heal = optional_number(*derived, "heal");
   rules.heal_per_second = optional_number(*derived, "healPerSecond");
@@ -419,6 +425,7 @@ WorldCatalog WorldCatalog::load(const std::filesystem::path& path,
           parsed.damage = previous_tooltip.damage;
           parsed.health4 = previous_tooltip.health4;
           parsed.damage4 = previous_tooltip.damage4;
+          parsed.damage_range = previous_tooltip.damage_range;
           parsed.heal = previous_tooltip.heal;
           parsed.heal_per_second = previous_tooltip.heal_per_second;
           parsed.duration_seconds = previous_tooltip.duration_seconds;

@@ -77,6 +77,7 @@ struct GuestProfile {
   std::optional<ShopOffers> locked_shop;
   std::optional<double> bonus_activated_at;
   std::uint32_t bonus_streak{};
+  std::optional<double> hel_until;
   std::optional<double> crystal_energy_at;
   std::int64_t crystal_energy_spent{};
 };
@@ -177,13 +178,15 @@ inline std::vector<std::uint8_t> profile_command(const GuestProfile& profile) {
   body.varuint((protocol::profile::bonus_streak - protocol::profile::bonus_activated_at) ^
                protocol::tags::xor_mask)
       .varuint(static_cast<std::uint32_t>(streak.size())).append(streak);
+  // f2545 tag13 feeds the original home-map confinement timer (f64 Unix seconds).
+  timestamp(protocol::profile::hel_until, protocol::profile::bonus_streak, profile.hel_until);
   // f2545 tag16 stores the Crystal debt anchor; f2553 decays it against world time.
   Writer energy;
   energy.u8(profile.crystal_energy_at ? 1 : 0);
   if (profile.crystal_energy_at) {
     energy.f64(*profile.crystal_energy_at).varint64(profile.crystal_energy_spent);
   }
-  body.varuint((protocol::profile::crystal_energy - protocol::profile::bonus_streak) ^
+  body.varuint((protocol::profile::crystal_energy - protocol::profile::hel_until) ^
                protocol::tags::xor_mask)
       .varuint(static_cast<std::uint32_t>(energy.bytes.size())).append(energy.bytes);
   body.varuint(protocol::tags::end);

@@ -123,8 +123,15 @@ void Sessions::reconcile_squads() {
     }
   }
   for (const auto& identity : departed) leave_squad(identity);
+  std::erase_if(squad_invites_, [&](const auto& entry) {
+    const auto recipient = online(entry.first);
+    const auto inviter = online(entry.second.inviter);
+    return (recipient && !squads_allowed(read_world(social_world(*recipient)))) ||
+           (inviter && !squads_allowed(read_world(social_world(*inviter))));
+  });
 }
 std::vector<std::string> Sessions::squad_roster(const LogicalSession& state) const {
+  if (!squads_allowed(read_world(social_world(state)))) return {};
   const auto membership = squad_members_.find(state.identity);
   if (membership == squad_members_.end()) return {};
   const auto& squad = squads_.at(membership->second);

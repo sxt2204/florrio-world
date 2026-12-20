@@ -170,7 +170,7 @@ MOB_RADIUS = {"default": 30.0, "rock": 37.5, "ladybug": 33.5, "bee": 25.0, "ant_
               # Garden-AntHole, Garden-3 and Garden-SuperHornet.
               "digger": 50.0,
               # Hel and Crafting. Each Centipede segment has its own size.
-              "beetle_hel": 40.0, "spider_hel": 17.0,
+              "beetle_hel": 40.0, "spider_hel": 17.0, "wasp_hel": 30.0, "gambler": 25.0,
               "centipede_hel": 41.25, "centipede_hel_body": 41.25,
               # Ocean / Ocean-2 / Jungle boundary-checked full records.
               "shell": 40.0, "starfish": 32.0, "crab": 35.0, "jellyfish": 50.0,

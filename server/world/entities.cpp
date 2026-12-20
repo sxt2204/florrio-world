@@ -60,6 +60,8 @@ bool WorldInstance::erase_entity_impl(core::EntityId entity, bool compact_drops)
     for (const auto petal : petals) erase_entity(petal);
   }
   if (auto* found = mob_brains_.find(entity)) {
+    const auto warning = found->teleport_warning;
+    if (warning.valid()) erase_entity(warning);
     const auto cogwheels = found->cogwheels;
     for (const auto cog : cogwheels) {
       erase_entity(cog);

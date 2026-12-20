@@ -464,14 +464,15 @@ void native_npc_projection() {
               contains(baseline, *state.unique_cooldowns),
           "A baseline must enable the nearby native NPC menu and publish Unique deadlines");
   app::PublishViews unchanged_views(world);
-  const auto unchanged = app::world_delta_records(state, phases, unchanged_views);
+  std::vector<Bytes> commands;
+  const auto unchanged = app::world_delta_records(state, phases, unchanged_views, commands);
   require(!contains(unchanged, *state.unique_cooldowns) &&
               !contains(unchanged, wire::equipment_delta(trader_handle, expected)),
           "Unchanged equipment and global forge deadlines must not be resent every tick");
   world.bodies().find(player->body)->position = {3000, 3000};
   world.step(.01);
   app::PublishViews distant_views(world);
-  const auto distant = app::world_delta_records(state, phases, distant_views);
+  const auto distant = app::world_delta_records(state, phases, distant_views, commands);
   require(contains(distant, wire::npc_interaction_delta(
                                state.entity_handle, world.view(player->body)->effect_flags)),
           "Leaving interaction range must clear the original native NPC panel flags");
@@ -485,6 +486,40 @@ void native_npc_projection() {
                                     state.entity_handle, world.view(player->body)->effect_flags |
                                                              wire::npc_interaction::trader)),
           "A rebuilt native view must restore both the NPC panel and global forge deadlines");
+
+  const auto beetle = world.spawn_mob_from_catalog(
+      world::Mob::beetle_hel, world::Rarity::common,
+      world.bodies().find(player->body)->position + core::Vec2{300, 0});
+  world.profile(beetle)->status.shock_until = 100;
+  app::PublishViews beetle_views(world);
+  (void)app::world_delta_records(state, phases, beetle_views, commands);
+  require(commands.empty(), "A newly visible Beetle must initialize directly at its position");
+  const auto beetle_handle = state.wire_handles.at(beetle);
+  world.bodies().find(beetle)->position += core::Vec2{100, 100};
+  ++world.profile(beetle)->teleport_revision;
+  world.step(.05);
+  world.step(.05);
+  app::PublishViews teleport_views(world);
+  const auto teleported = app::world_delta_records(state, phases, teleport_views, commands);
+  wire::BasicEntity landing;
+  landing.handle = beetle_handle;
+  landing.x = static_cast<float>(world.bodies().find(beetle)->position.x);
+  landing.y = static_cast<float>(world.bodies().find(beetle)->position.y);
+  landing.angle = app::wire_angle(*world.view(beetle));
+  require(contains(teleported, wire::position_delta(landing)) &&
+              commands == std::vector<Bytes>{wire::snap_transform_command(beetle_handle)},
+          "A teleport between publications must pair its coordinates and native snap command");
+  commands.clear();
+  app::PublishViews after_teleport_views(world);
+  (void)app::world_delta_records(state, phases, after_teleport_views, commands);
+  require(commands.empty(), "An unchanged teleport revision must not keep snapping ordinary motion");
+  ++world.profile(beetle)->teleport_revision;
+  app::PublishViews repeated_landing_views(world);
+  const auto repeated_landing = app::world_delta_records(
+      state, phases, repeated_landing_views, commands);
+  require(contains(repeated_landing, wire::position_delta(landing)) &&
+              commands == std::vector<Bytes>{wire::snap_transform_command(beetle_handle)},
+          "A teleport returning to the last published point must still pair a position with its snap");
 }
 
 void cross_map_announcement(const std::filesystem::path& path) {

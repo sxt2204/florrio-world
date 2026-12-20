@@ -55585,7 +55585,7 @@
       "role": "mob",
       "ai": "chase",
       "simulation": {
-        "radius": 30.0
+        "radius": 25.0
       },
       "evidence": {
         "source": "reference/52618cae/exports/mobs.jsonl",
