@@ -1,0 +1,27 @@
+{
+  "schema": "world.selected-loadout-evidence/1",
+  "buildHash": "52618caec8c835bda88ce34c17aa6214ef3f7f84",
+  "source": "reference/52618cae/client.wasm",
+  "wasmSha256": "049ab99c570f9209b7b4ebfdd3f772c05751bebf1ab0fb78618e40c376262f42",
+  "wat": "reference/52618cae/evidence/protocol/new.wat.gz",
+  "method": "Read the existing WABT extraction with ordinary local tools and verify the selected index with original-client keyboard input; no client modification.",
+  "autoSaveObservation": {"address": 6245066, "consumer": {"function": 3969, "line": 6910}, "note": "The native switch path reads this flag before saving the old index. Address6245068 belongs to Live icons."},
+  "entityFields": {
+    "selected_loadout": {
+      "id": 15,
+      "type": "B",
+      "getter": 650,
+      "destinationOffset": 172,
+      "decoder": {"function": 1568, "lines": [30300, 30345]},
+      "dispatch": "Field15 follows the field14 equipment handler at label @132; f1568 calls f650 and stores one byte at player+172.",
+      "consumer": {"function": 3969, "lines": [6238, 6248]},
+      "behavior": "When native selectedLoadout at 4611008 is -1, f3969 reads the followed entity's player component at entity+68, loads byte172, and stores it as the selected index. L/K switching and O saving subsequently use that same index.",
+      "range": [0, 19]
+    }
+  },
+  "implementation": "Send the persisted selected index with the viewer's equipment baseline and equipment updates. Preserve the existing saved presets and actual equipment independently. Default an account without a prior selection to index0 (L1).",
+  "regressions": [
+    "tests/native/world_session_test.cpp: saved_loadout_switches covers empty index2 and K-bank index19 after a new document",
+    "tools/client/world-features-test.mjs: original L2/K1 selection, refresh, and O save"
+  ]
+}

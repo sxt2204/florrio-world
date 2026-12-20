@@ -530,6 +530,10 @@
       "id": 14,
       "type": "equipment"
     },
+    "selected_loadout": {
+      "id": 15,
+      "type": "B"
+    },
     "petal_flags": {
       "id": 17,
       "type": "B"

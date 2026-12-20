@@ -55,7 +55,8 @@ export const runtimeLayout = Object.freeze({
     restricted: 5661296,
     restrictedUntil: 5661288,
     settingsInitialized: 6245084,
-    autoSave: 6245068,
+    // Corrected native switch consumer: docs/protocol/selected-loadout-52618cae.json.
+    autoSave: 6245066,
     selectedLoadout: 4611008,
     loadouts: 6244120,
     talentTreeX: 5709384,

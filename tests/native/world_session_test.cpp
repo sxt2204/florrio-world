@@ -106,6 +106,7 @@ struct Client {
     std::uint32_t actions{};
     std::uint32_t level{1};
     std::uint32_t player_rarity{};
+    std::uint8_t selected_loadout{};
     std::uint16_t angle{}, recharge_progress{}, effect_flags{};
     bool full{}, arriving{}, player{}, petal{}, drop{}, native_web{}, target_dummy{};
     wire::Equipment equipment{};
@@ -294,6 +295,9 @@ struct Client {
           }
           break;
         }
+        case entity_field::selected_loadout:
+          entity.selected_loadout = reader.u8();
+          break;
         case entity_field::equipment:  // Twenty nested equipment descriptors, then their
                                        // terminator.
           entity.player = true;
@@ -3262,6 +3266,7 @@ void saved_loadout_switches(const std::filesystem::path& path) {
   advance(world, client);
   const auto persisted = guests.settings(identity);
   require(world.loadout(account)->at(0).kind == w::Petal::rose &&
+              client.entities.at(handle).selected_loadout == 19 &&
               client.entities.at(handle).equipment == actual &&
               persisted.selected_loadout == 19 && persisted.loadouts.back().equipment.front().rarity == 2,
           "L/K must equip the owned descriptors while retaining the desired saved rarity");
@@ -3282,6 +3287,7 @@ void saved_loadout_switches(const std::filesystem::path& path) {
   client.send(requests({{7, client_command::select_loadout, selection(2, {})}}));
   advance(world, client);
   require(guests.equipment(identity).empty() && guests.settings(identity).selected_loadout == 2 &&
+              client.entities.at(handle).selected_loadout == 2 &&
               client.entities.at(handle).equipment == wire::Equipment{},
           "Selecting an empty saved slot must clear the whole native loadout");
   Client restored(sessions);
@@ -3291,6 +3297,24 @@ void saved_loadout_switches(const std::filesystem::path& path) {
               restored.settings.loadouts.back().equipment == desired.equipment &&
               restored.settings.loadouts.back().zoom == 0.75f,
           "A fresh document must restore native saved presets, desired rarity and zoom");
+  restored.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, restored);
+  const auto restored_handle =
+      static_cast<std::uint32_t>(restored.diagnostic().at("entityHandle").as_integer());
+  require(restored.entities.at(restored_handle).selected_loadout == 2 &&
+              restored.entities.at(restored_handle).equipment == wire::Equipment{},
+          "A fresh document must restore the selected empty preset through the player entity");
+  restored.send(requests({{2, client_command::select_loadout, selection(19, actual)}}));
+  advance(world, restored);
+  Client reopened(sessions);
+  reopened.identify(identity);
+  reopened.send(requests({{1, client_command::ready, {1}}}));
+  advance(world, reopened);
+  const auto reopened_handle =
+      static_cast<std::uint32_t>(reopened.diagnostic().at("entityHandle").as_integer());
+  require(reopened.entities.at(reopened_handle).selected_loadout == 19 &&
+              reopened.entities.at(reopened_handle).equipment == actual,
+          "A fresh document must restore the selected K-bank preset and its actual equipment");
 }
 
 void localized_mob_chat(const std::filesystem::path& path, w::Rarity rarity, wire::ChatColor color) {

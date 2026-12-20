@@ -1,5 +1,7 @@
 # 冻结 World 地图与对象编译（W3.1 / W3.2）
 
+主页点击地图选择按钮会清除目标地图的 checkpoint 和重入位置，下次 Ready 从该图出生点开始；重复点击当前地图同样生效。其他地图的 checkpoint 保留，普通 Abandon／Continue 后直接 Ready 仍保留本图 checkpoint。
+
 默认输入由 `data/client.json.build` 选择对应的 `reference/<build前8字符>/`，使用从该版 client.wasm 提取的 29 份 TMJ、`tiles/tileset.tsj`、SVG、`m28n.json` 和英文地图名。也可用第一个命令行参数指定历史快照。编译时对地图及每份依赖按 `analysis/embedded-files.json` 校验字节数与 SHA-256，原件不改。运行宿主只读取 `data/maps`，不读取 reference。
 
 ```sh

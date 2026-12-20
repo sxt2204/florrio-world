@@ -288,22 +288,34 @@ try {
   await clickLabel(offline, 'Accept');
   await until(() => socialState(bob), value => value.guildMembers.length === 3,
     'third native guild member');
+  const mixedOffline = await account('social_abel');
+  const mixedOnline = await account('social_bella');
+  for (const member of [mixedOffline, mixedOnline]) {
+    await say(alice, `/guild-invite ${member.name}`);
+    await clickPoint(member, 118, 28);
+    await clickLabel(member, 'Accept');
+  }
+  await until(() => socialState(bob), value => value.guildMembers.length === 5,
+    'mixed-case native guild members');
+  await mixedOffline.context.close();
+  retiredClients.push(mixedOffline);
+  clients.splice(clients.indexOf(mixedOffline), 1);
   await offline.context.close();
   retiredClients.push(offline);
   clients.splice(clients.indexOf(offline), 1);
-  const alphabetical = await until(() => socialState(bob), value =>
-    value.guildMembers.length === 3 && value.guildMembers[0].name === offline.name &&
-      !value.guildMembers[0].online && value.guildMembers[1].name === alice.name &&
-      value.guildMembers[2].name === bob.name && value.guildMembers[2].online,
-    'alphabetical guild roster includes offline members before the leader');
+  const expectedOrder = [alice.name, mixedOnline.name, bob.name, offline.name, mixedOffline.name];
+  const ranked = await until(() => socialState(bob), value =>
+    JSON.stringify(value.guildMembers.map(member => member.name)) === JSON.stringify(expectedOrder) &&
+      value.guildMembers.slice(0, 3).every(member => member.online) &&
+      value.guildMembers.slice(3).every(member => !member.online),
+    'guild roster ranks leader, online and offline with case-insensitive names in each tier');
   await alice.context.close();
   retiredClients.push(alice);
   clients.splice(clients.indexOf(alice), 1);
   const offlineLeader = await until(() => socialState(bob), value =>
-    value.guildMembers.length === 3 && value.guildMembers[0].name === offline.name &&
-      value.guildMembers[1].name === alice.name && !value.guildMembers[1].online &&
-      value.guildMembers[2].name === bob.name && value.guildMembers[2].online,
-    'presence changes preserve alphabetical guild order');
+    JSON.stringify(value.guildMembers.map(member => member.name)) === JSON.stringify(expectedOrder) &&
+      !value.guildMembers[0].online && value.guildMembers[1].online && value.guildMembers[2].online,
+    'offline leader remains first before online members');
   for (const client of [...clients, ...retiredClients]) {
     assert.deepEqual(client.errors, [], 'original runtime errors');
     assert.deepEqual(client.external, [], 'external requests');
@@ -311,7 +323,7 @@ try {
   await writeFile(path.join(output, 'report.json'), JSON.stringify({
     passed: true, localChat: true, whisper: true, guildMenu: true, squadInvite: true,
     playerLevels, rosters, guildMarkers, blueDot, levelColors, transfer, afterTransfer, blueAfterTransfer,
-    ownNameColors, yellow, alphabetical, offlineLeader,
+    ownNameColors, yellow, ranked, offlineLeader,
     entryImmunity: alice.entryImmunity.entities.filter(entity => entity.player),
     singletonReinvite: true, mapChangeLeavesSquad: true,
     overhead: overhead.find(label => label.text === 'Hello flower'),

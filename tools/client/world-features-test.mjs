@@ -17,8 +17,9 @@ const database = path.join(temporary, 'guests.sqlite');
 const switchesOnly = process.argv.includes('--antennae-switches');
 const realtimeOnly = switchesOnly || process.argv.includes('--antennae-realtime');
 const mapsOnly = process.argv.includes('--homepage-maps');
+const loadoutsOnly = process.argv.includes('--loadouts');
 const output = path.resolve('reports/local/world-features', switchesOnly ? 'antennae-switches' :
-  realtimeOnly ? 'antennae-realtime' : mapsOnly ? 'homepage-maps' : '.');
+  realtimeOnly ? 'antennae-realtime' : mapsOnly ? 'homepage-maps' : loadoutsOnly ? 'loadouts' : '.');
 await mkdir(output, { recursive: true });
 let host, browser, observed, identity;
 const samples = [];
@@ -269,6 +270,7 @@ const run = async () => {
   await login();
   identity = await page.evaluate(() => localStorage.cp6_player_id);
   if (!mapsOnly) {
+  if (!loadoutsOnly) {
   sql('DELETE FROM equipment WHERE account=?', [identity]);
   for (const [slot, type, rarity] of [[0, 65, 2], [1, 65, 2], [2, 17, 8], [3, 65, 0], [4, 1, 0]]) {
     sql('INSERT INTO equipment(account,slot,type,rarity) VALUES(?,?,?,?)', [identity, slot, type, rarity]);
@@ -448,6 +450,9 @@ const run = async () => {
   await checkRoot('root-unequipped', null, 0);
   await page.screenshot({ path: path.join(output, 'root-unequipped.png') });
 
+  } else {
+    await enter();
+  }
   // Persisted presets must initialize the native settings reader before L/K
   // selects them. L+1..0 addresses slots 0..9, K+1..0 addresses slots 10..19.
   await post('world/test/clock?mode=realtime');
@@ -516,7 +521,23 @@ const run = async () => {
   await page.reload();
   await enter();
   await post('world/test/fixture?name=empty');
+  await checkLoadout('loadout-L-restored-after-reload', 1, presets[1][1]);
   await selectLoadout('k', '1', 10, [[5, 5, 0]], 'loadout-K-restored-after-reload');
+  await page.reload();
+  await enter();
+  await post('world/test/fixture?name=empty');
+  await checkLoadout('loadout-K-selected-after-reload', 10, [[5, 5, 0]]);
+  await page.keyboard.press('1', { delay: 80 });
+  await until(equipment, rows => JSON.stringify(rows) === JSON.stringify([[0, 5, 0]]),
+    'reserve swap edits the restored selected K preset');
+  await until(hud, value => value.widgets.every(widget => ![1, 3, 6].includes(widget.state)),
+    'native slot movement finishes before saving the restored K preset');
+  await page.keyboard.press('o', { delay: 80 });
+  await until(savedPreset, rows => JSON.stringify(rows) === JSON.stringify([[0, 5, 0]]),
+    'O saves the restored selected K preset');
+  assert.deepEqual(sql('SELECT slot,type,rarity FROM saved_loadout_equipment ' +
+    'WHERE account=? AND loadout_index=0 ORDER BY slot', [identity]), [[0, 1, 0]],
+    'Saving the restored K preset preserves L1');
   await page.screenshot({ path: path.join(output, 'loadout-restored.png') });
   } else {
     // addInitScript installs the read-only Canvas probe on navigation.
@@ -525,6 +546,7 @@ const run = async () => {
     await post('world/test/fixture?name=empty');
   }
 
+  if (!loadoutsOnly) {
   // Visit Desert through the existing isolated transfer fixture, then use only
   // the original homepage map buttons to select the two visited main maps.
   const current = (await sessions()).find(session => session.playing);
@@ -567,6 +589,7 @@ const run = async () => {
   samples.push({ phase: 'homepage-desert-restored', visitedMaps: (await hud()).visitedMaps,
     labels: (await mapLabels()).map(label => label.text).sort() });
   await page.screenshot({ path: path.join(output, 'homepage-restored.png') });
+  }
   assert.deepEqual(observed.errors, []);
   assert.deepEqual(await page.evaluate(() => window.__worldProbe.events
     .filter(event => ['error', 'rejection'].includes(event.event))), []);

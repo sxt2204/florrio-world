@@ -143,6 +143,7 @@ struct LogicalSession {
   std::int64_t login_stars_day{-1};
   std::map<core::EntityId, std::uint32_t> wire_handles;
   wire::Equipment equipment{};
+  std::uint8_t selected_loadout{};
   bool deferred_equipment_resize{};
   std::map<core::EntityId, wire::Equipment> last_equipment;
   std::map<core::EntityId, wire::TalentBits> last_talents;

@@ -295,7 +295,9 @@ void Sessions::bind_identity(LogicalSession& state, const std::string& identity)
   state.ban_until = guests_.ban_until(identity, unix_seconds());
   state.ban_applied = false;
   state.social_settings = guests_.social_settings(identity);
-  state.hide_other_petals = guests_.settings(identity).hide_other_petals;
+  const auto settings = guests_.settings(identity);
+  state.hide_other_petals = settings.hide_other_petals;
+  state.selected_loadout = static_cast<std::uint8_t>(settings.selected_loadout.value_or(0));
   state.name = guests_.name(identity);
   state.account = account_from_token(identity);
   guests_.settle_equipment_slots(identity);

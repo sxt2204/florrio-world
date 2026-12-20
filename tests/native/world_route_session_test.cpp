@@ -235,6 +235,34 @@ void checkpoint_and_document_reentry(florr::store::Guests& guests,
   check(selected.contains_record(wire::map_region_delta(32771, wire::map_resource_kind("desert"))),
         "Ready did not reapply the selected map to the native region renderer");
 
+  auto* desert = router.world_for(account);
+  selected.send(request(2, client_command::leave_run));
+  advance(selected);
+  garden.restore_checkpoint(account, {"garden", "high", 4, 1, 0, true});
+  desert->restore_checkpoint(account, {"desert", "high", 4, 1, 0, true});
+  garden.set_reentry_point(account, core::Vec2{3072, 3072});
+  selected.send(request(3, client_command::select_map, {0}));
+  check(!garden.checkpoint_progress(account) && desert->checkpoint_progress(account),
+        "Selecting another map must reset only the destination checkpoint");
+  selected.send(request(4, client_command::ready, {1}));
+  advance(selected);
+  check((position() - garden.spawn_point()).length() < 1,
+        "Selecting another map retained its checkpoint or reentry point");
+  selected.send(request(5, client_command::leave_run));
+  advance(selected);
+  selected.send(request(6, client_command::select_map, {1}));
+  selected.send(request(7, client_command::ready, {1}));
+  advance(selected);
+  selected.send(request(8, client_command::leave_run));
+  advance(selected);
+  desert->restore_checkpoint(account, {"desert", "high", 4, 1, 0, true});
+  desert->set_reentry_point(account, core::Vec2{3072, 3072});
+  selected.send(request(9, client_command::select_map, {1}));
+  selected.send(request(10, client_command::ready, {1}));
+  advance(selected);
+  check(!desert->checkpoint_progress(account) && (position() - desert->spawn_point()).length() < 1,
+        "Selecting the current map must also clear its checkpoint and return to spawn");
+
   world::WorldInstance restarted_garden(core::WorldInstanceId(200), map("garden"), 1, catalog);
   app::WorldRouter restarted_router(restarted_garden, catalog, 1);
   restarted_router.register_map(std::make_shared<world::GardenMap>(map("garden")));

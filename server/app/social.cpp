@@ -209,6 +209,13 @@ const std::shared_ptr<const GuildRoster>& Sessions::guild_roster(const store::Gu
       if (player->playing) roster->playing[entry.world].push_back(player->account);
     }
   }
+  // The store supplies case-insensitive name order. Keep that order within
+  // each presence tier and share the sorted roster across this publication.
+  const auto rank = [&](const GuildRoster::Member& member) {
+    return member.public_id == roster->leader ? 0 : member.account.valid() ? 1 : 2;
+  };
+  std::stable_sort(roster->members.begin(), roster->members.end(),
+                   [&](const auto& first, const auto& second) { return rank(first) < rank(second); });
   for (auto& [world, accounts] : roster->playing) std::sort(accounts.begin(), accounts.end());
   cached = std::move(roster);
   return cached;

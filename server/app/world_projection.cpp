@@ -728,7 +728,8 @@ std::vector<Bytes> world_entity_records(LogicalSession& state, const world::Worl
       records.push_back(wire::player_talents_delta(handle, talents));
       state.last_talents[entity.id] = talents;
       const auto equipment = projected_equipment(state, entity);
-      records.push_back(wire::equipment_delta(handle, equipment));
+      records.push_back(wire::equipment_delta(handle, equipment, entity.owner == state.account
+          ? std::optional{state.selected_loadout} : std::nullopt));
       state.last_equipment[entity.id] = equipment;
     } else if (entity.npc_equipment) {
       records.push_back(wire::player_orbit_speed_delta(handle, entity.orbit_speed));
@@ -943,7 +944,8 @@ std::vector<Bytes> world_delta_records(LogicalSession& state, PhaseDurations& ph
       const auto equipment = projected_equipment(state, entity);
       if (const auto prior = state.last_equipment.find(entity.id);
           prior == state.last_equipment.end() || prior->second != equipment) {
-        records.push_back(wire::equipment_delta(handle, equipment));
+        records.push_back(wire::equipment_delta(handle, equipment, entity.owner == state.account
+            ? std::optional{state.selected_loadout} : std::nullopt));
         state.last_equipment[entity.id] = equipment;
       }
     }

@@ -35,9 +35,12 @@ inline std::vector<std::uint8_t> player_talents_delta(std::uint32_t handle,
 // Its nested sparse stream uses one-based indices and XOR-1 deltas,
 // independently of the outer field stream. Zero type has no rarity byte.
 inline std::vector<std::uint8_t> equipment_delta(std::uint32_t handle,
-                                                 const Equipment& equipment) {
-  if (!handle) throw std::runtime_error("Invalid equipment handle");
-  return SparseEntity(handle).field(protocol::entity_field::equipment, [&](Writer& writer) {
+                                                 const Equipment& equipment,
+                                                 std::optional<std::uint8_t> selected = std::nullopt) {
+  if (!handle || (selected && *selected >= 20))
+    throw std::runtime_error("Invalid equipment handle or loadout index");
+  auto entity = SparseEntity(handle);
+  entity.field(protocol::entity_field::equipment, [&](Writer& writer) {
     for (const auto& item : equipment) {
       if (item.type > 118 || item.rarity >= 10) {
         throw std::runtime_error("Invalid equipment descriptor");
@@ -46,7 +49,11 @@ inline std::vector<std::uint8_t> equipment_delta(std::uint32_t handle,
       if (item.type) writer.u8(item.rarity);
     }
     writer.varuint(protocol::tags::end);
-  }).finish();
+  });
+  // f1568 stores field15 at player+172. f3969 initializes the native preset
+  // selector from that byte before rendering the followed flower's loadout.
+  if (selected) entity.u8(protocol::entity_field::selected_loadout, *selected);
+  return entity.finish();
 }
 
 // f2049 draws the health mask from slot_health and the rotating recharge fill

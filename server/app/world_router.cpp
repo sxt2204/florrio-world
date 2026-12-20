@@ -623,6 +623,8 @@ bool WorldRouter::select_start_map(core::AccountId account, const std::string& m
   if (map != "hel" && hel_locked(account)) return false;
   auto* destination = ensure_world(map);
   if (!destination) return false;
+  destination->clear_checkpoint(account);
+  destination->set_reentry_point(account, std::nullopt);
   selected_maps_[account] = map;
   auto* source = world_for(account);
   // A committed transfer already moved ownership. Abandoning that run from

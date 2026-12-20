@@ -613,6 +613,9 @@ void Session::handle_equipment(const wire::ClientRequest& request, Feedback& fee
     } else {
       outcome.error = "invalid-equipment";
     }
+    if (outcome.committed && !outcome.replayed && loadout_index) {
+      state_->selected_loadout = static_cast<std::uint8_t>(*loadout_index);
+    }
     refresh_equipment();
   }
   feedback.profile_changed = true;
