@@ -49,6 +49,15 @@ Function 2421 checks that byte before maintaining its light-source cache and
 applying the native scene mask. The maze's dark walls remain visible; unlit mobs
 are hidden by the existing renderer.
 
+The original Pyramid recording also transmits ordinary unlit mobs outside the
+player's light circle, including complete entity records and continuing position
+updates. Darkness is not a network entity cutoff. See the packet and synchronized
+video witnesses in [pyramid-visibility-recording.md](evidence/pyramid-visibility-recording.md).
+This establishes viewport-style transmission, without recovering the official
+AOI's exact dimensions or padding.
+The reconstruction uses the same AOI selection as other maps for both baselines
+and deltas, with no extra illumination filter on ordinary mobs.
+
 Function 2421, instructions 11525 through 11687, classifies live entities and
 computes the light radius. Offsets below use the selected entity layout:
 player `+68`, petal `+72`, radius `+76`, drop `+88`, mob `+100`.
@@ -82,8 +91,8 @@ drawnRadius = (radius + 25) * animationMultiplier
 ```
 
 Function 2421, instructions 12770 through 12842, varies the pulse between
-1 and 1.1 and fades new/disappearing sources. The server's visibility and AI
-light test uses the nominal radius with the 25-unit fringe and omits that
+1 and 1.1 and fades new/disappearing sources. The server's gameplay illumination
+test uses the nominal radius with the 25-unit fringe and omits that
 cosmetic pulse. Bulb sources use each enabled petal's actual orbit position.
 Bulb's catalog aggro range is a separate parameter and is not a light radius.
 The effects scalar at selected field 57, recorded field 104, is also not a

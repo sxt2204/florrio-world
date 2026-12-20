@@ -784,10 +784,6 @@ std::vector<const world::WorldEntityView*> world_interest_entities(const Logical
         entity->owner != state.account) {
       continue;
     }
-    if (entity->kind == world::EntityKind::mob && !entity->owner.valid() &&
-        !published_world(state)->illuminated(*entity)) {
-      continue;
-    }
     entities.push_back(entity);
   }
   return entities;

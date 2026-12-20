@@ -211,8 +211,8 @@ void selected_snapshot_keeps_current_lives_and_talent_versions() {
         "a later talent change mutated the frozen flower");
 }
 
-void selected_snapshot_preserves_baseline_and_deltas() {
-  world::WorldInstance instance(core::WorldInstanceId(1), map("garden"), 4, catalog());
+void selected_snapshot_preserves_baseline_and_deltas(const std::string& map_name) {
+  world::WorldInstance instance(core::WorldInstanceId(1), map(map_name), 4, catalog());
   const core::AccountId account(1), teammate(2);
   instance.enqueue_join(account, core::ConnectionId(1));
   instance.enqueue_join(teammate, core::ConnectionId(2));
@@ -225,6 +225,11 @@ void selected_snapshot_preserves_baseline_and_deltas() {
                                     world::Rarity::common, {1800, 1400}, 100, 0);
   instance.spawn_npc(world::MapObjectKind::titan, world::Rarity::unique, {700, 512});
   instance.spawn_drop(world::Petal::basic, world::Rarity::common, {3800, 3800}, account);
+  if (map_name == "pyramid") {
+    const auto* body = std::as_const(instance).bodies().find(mob);
+    check(!instance.pyramid_illuminated(body->position, instance.profile(mob)->display_radius),
+          "Pyramid AOI fixture must start outside every light circle");
+  }
   app::LogicalSession live;
   live.world = &instance;
   live.account = account;
@@ -265,6 +270,8 @@ void selected_snapshot_preserves_baseline_and_deltas() {
     const auto expected = tick == 0
         ? app::world_baseline_records(live, phases, false, live_views)
         : app::world_delta_records(live, phases, live_views, expected_commands);
+    if (tick == 0) check(live.last_entities.contains(mob),
+                         "AOI baseline must publish mobs even outside Pyramid light circles");
     // The producer moves on before the consumer reads any frozen value.
     instance.bodies().find(player.body)->position.x += 40;
     if (tick == 2) {
@@ -470,7 +477,8 @@ int main() {
     incremental_profiles_match_reloads();
     snapshot_owns_values_and_interest_closure();
     selected_snapshot_keeps_current_lives_and_talent_versions();
-    selected_snapshot_preserves_baseline_and_deltas();
+    selected_snapshot_preserves_baseline_and_deltas("garden");
+    selected_snapshot_preserves_baseline_and_deltas("pyramid");
     publication_keeps_its_camera_and_event_cursor();
     saturated_pool_does_not_block_publication();
     shutdown_drains_a_future_step_without_waiting_for_its_deadline();

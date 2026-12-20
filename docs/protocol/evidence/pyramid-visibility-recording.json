@@ -1,0 +1,822 @@
+{
+  "schema": "world.pyramid-visibility-recording/1",
+  "buildHash": "f7110071a60f81ca27e12ce7fd823fc74b22eb96",
+  "recording": "data/local/recording/Pyramid",
+  "eventsSha256": "3642c8b962843a59c0c141497da28d40f66fbe1087de08687011a408ec9a3a51",
+  "connection": "page:40411.66",
+  "counts": {
+    "worldFramesThroughLastWitness": 91,
+    "parseStopsThroughLastWitness": 9,
+    "discardedCandidatesThroughLastWitness": 0
+  },
+  "witnesses": [
+    {
+      "sequence": 7936,
+      "tick": 150790,
+      "relativeMs": 73788,
+      "sourceRelativeMs": 73787.662109375,
+      "camera": {
+        "x": 15680.310546875,
+        "y": 30125.92578125,
+        "record": {
+          "sequence": 7936,
+          "relativeMs": 73788,
+          "epoch": 1,
+          "tick": 150790,
+          "handle": 1377891,
+          "offset": 380,
+          "endOffset": 396,
+          "boundary": "entity-block-cursor"
+        }
+      },
+      "parseStops": [],
+      "mobs": [
+        {
+          "handle": 1869832,
+          "x": 16231.7841796875,
+          "y": 29629.85546875,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1869832,
+            "offset": 1020,
+            "endOffset": 1067,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": 551.4736328125,
+          "deltaY": -496.0703125,
+          "distance": 741.7606909450404,
+          "positionRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 1869832,
+            "offset": 463,
+            "endOffset": 482,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1084343,
+          "x": 13687.271484375,
+          "y": 30402.78125,
+          "radius": 40.0,
+          "mob": {
+            "type": 67,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1084343,
+            "offset": 1347,
+            "endOffset": 1394,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": -1993.0390625,
+          "deltaY": 276.85546875,
+          "distance": 2012.1763479445983,
+          "positionRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 1084343,
+            "offset": 768,
+            "endOffset": 784,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 3178636,
+          "x": 18174.02734375,
+          "y": 30946.916015625,
+          "radius": 48.0,
+          "mob": {
+            "type": 77,
+            "rarity": 1,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 3178636,
+            "offset": 74,
+            "endOffset": 121,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": 2493.716796875,
+          "deltaY": 820.990234375,
+          "distance": 2625.385386558634,
+          "positionRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 3178636,
+            "offset": 45,
+            "endOffset": 64,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1870544,
+          "x": 12514.9599609375,
+          "y": 28842.34375,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 1870544,
+            "offset": 670,
+            "endOffset": 717,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3165.3505859375,
+          "deltaY": -1283.58203125,
+          "distance": 3415.7030261488994,
+          "positionRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 1870544,
+            "offset": 670,
+            "endOffset": 717,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": true
+        }
+      ]
+    },
+    {
+      "sequence": 7956,
+      "tick": 150793,
+      "relativeMs": 73934,
+      "sourceRelativeMs": 73934.33911132812,
+      "camera": {
+        "x": 15621.833984375,
+        "y": 30097.853515625,
+        "record": {
+          "sequence": 7956,
+          "relativeMs": 73934,
+          "epoch": 1,
+          "tick": 150793,
+          "handle": 1377891,
+          "offset": 380,
+          "endOffset": 396,
+          "boundary": "entity-block-cursor"
+        }
+      },
+      "parseStops": [],
+      "mobs": [
+        {
+          "handle": 1869832,
+          "x": 16192.5361328125,
+          "y": 29660.443359375,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1869832,
+            "offset": 1020,
+            "endOffset": 1067,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": 570.7021484375,
+          "deltaY": -437.41015625,
+          "distance": 719.0469991744822,
+          "positionRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 1869832,
+            "offset": 460,
+            "endOffset": 479,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1084343,
+          "x": 13687.302734375,
+          "y": 30402.74609375,
+          "radius": 40.0,
+          "mob": {
+            "type": 67,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1084343,
+            "offset": 1347,
+            "endOffset": 1394,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": -1934.53125,
+          "deltaY": 304.892578125,
+          "distance": 1958.4102331795225,
+          "positionRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 1084343,
+            "offset": 842,
+            "endOffset": 858,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 3178636,
+          "x": 18174.388671875,
+          "y": 30946.892578125,
+          "radius": 48.0,
+          "mob": {
+            "type": 77,
+            "rarity": 1,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 3178636,
+            "offset": 74,
+            "endOffset": 121,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": 2552.5546875,
+          "deltaY": 849.0390625,
+          "distance": 2690.056274937218,
+          "positionRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 3178636,
+            "offset": 45,
+            "endOffset": 64,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1641028,
+          "x": 12479.4296875,
+          "y": 30332.6328125,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 1641028,
+            "offset": 651,
+            "endOffset": 698,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3142.404296875,
+          "deltaY": 234.779296875,
+          "distance": 3151.162655792237,
+          "positionRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 1641028,
+            "offset": 651,
+            "endOffset": 698,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": true
+        },
+        {
+          "handle": 1870544,
+          "x": 12514.9599609375,
+          "y": 28842.392578125,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 1870544,
+            "offset": 670,
+            "endOffset": 717,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3106.8740234375,
+          "deltaY": -1255.4609375,
+          "distance": 3350.9473829201047,
+          "positionRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 1870544,
+            "offset": 772,
+            "endOffset": 791,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        }
+      ]
+    },
+    {
+      "sequence": 7977,
+      "tick": 150796,
+      "relativeMs": 74153,
+      "sourceRelativeMs": 74152.51928710938,
+      "camera": {
+        "x": 15571.13671875,
+        "y": 30019.18359375,
+        "record": {
+          "sequence": 7977,
+          "relativeMs": 74153,
+          "epoch": 1,
+          "tick": 150796,
+          "handle": 1377891,
+          "offset": 465,
+          "endOffset": 481,
+          "boundary": "entity-block-cursor"
+        }
+      },
+      "parseStops": [],
+      "mobs": [
+        {
+          "handle": 1869832,
+          "x": 16152.51953125,
+          "y": 29690.669921875,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1869832,
+            "offset": 1020,
+            "endOffset": 1067,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": 581.3828125,
+          "deltaY": -328.513671875,
+          "distance": 667.7778128084261,
+          "positionRecord": {
+            "sequence": 7977,
+            "relativeMs": 74153,
+            "epoch": 1,
+            "tick": 150796,
+            "handle": 1869832,
+            "offset": 545,
+            "endOffset": 564,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1084343,
+          "x": 13687.4580078125,
+          "y": 30402.556640625,
+          "radius": 40.0,
+          "mob": {
+            "type": 67,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1084343,
+            "offset": 1347,
+            "endOffset": 1394,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": -1883.6787109375,
+          "deltaY": 383.373046875,
+          "distance": 1922.295601386369,
+          "positionRecord": {
+            "sequence": 7977,
+            "relativeMs": 74153,
+            "epoch": 1,
+            "tick": 150796,
+            "handle": 1084343,
+            "offset": 849,
+            "endOffset": 865,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 3178636,
+          "x": 18174.5234375,
+          "y": 30946.884765625,
+          "radius": 48.0,
+          "mob": {
+            "type": 77,
+            "rarity": 1,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 3178636,
+            "offset": 74,
+            "endOffset": 121,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": 2603.38671875,
+          "deltaY": 927.701171875,
+          "distance": 2763.738748807879,
+          "positionRecord": {
+            "sequence": 7977,
+            "relativeMs": 74153,
+            "epoch": 1,
+            "tick": 150796,
+            "handle": 3178636,
+            "offset": 45,
+            "endOffset": 61,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1641028,
+          "x": 12479.517578125,
+          "y": 30321.564453125,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 1641028,
+            "offset": 651,
+            "endOffset": 698,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3091.619140625,
+          "deltaY": 302.380859375,
+          "distance": 3106.371371036507,
+          "positionRecord": {
+            "sequence": 7977,
+            "relativeMs": 74153,
+            "epoch": 1,
+            "tick": 150796,
+            "handle": 1641028,
+            "offset": 736,
+            "endOffset": 755,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1870544,
+          "x": 12514.91015625,
+          "y": 28842.66796875,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 1870544,
+            "offset": 670,
+            "endOffset": 717,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3056.2265625,
+          "deltaY": -1176.515625,
+          "distance": 3274.860274454424,
+          "positionRecord": {
+            "sequence": 7977,
+            "relativeMs": 74153,
+            "epoch": 1,
+            "tick": 150796,
+            "handle": 1870544,
+            "offset": 779,
+            "endOffset": 798,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        }
+      ]
+    },
+    {
+      "sequence": 8003,
+      "tick": 150799,
+      "relativeMs": 74358,
+      "sourceRelativeMs": 74357.58813476562,
+      "camera": {
+        "x": 15548.8251953125,
+        "y": 30003.2265625,
+        "record": {
+          "sequence": 8003,
+          "relativeMs": 74358,
+          "epoch": 1,
+          "tick": 150799,
+          "handle": 1377891,
+          "offset": 454,
+          "endOffset": 470,
+          "boundary": "entity-block-cursor"
+        }
+      },
+      "parseStops": [],
+      "mobs": [
+        {
+          "handle": 1869832,
+          "x": 16109.607421875,
+          "y": 29717.3984375,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1869832,
+            "offset": 1020,
+            "endOffset": 1067,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": 560.7822265625,
+          "deltaY": -285.828125,
+          "distance": 629.4238815531317,
+          "positionRecord": {
+            "sequence": 8003,
+            "relativeMs": 74358,
+            "epoch": 1,
+            "tick": 150799,
+            "handle": 1869832,
+            "offset": 534,
+            "endOffset": 553,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1084343,
+          "x": 13687.9765625,
+          "y": 30401.90625,
+          "radius": 40.0,
+          "mob": {
+            "type": 67,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 1084343,
+            "offset": 1347,
+            "endOffset": 1394,
+            "boundary": "validated-full-candidate"
+          },
+          "deltaX": -1860.8486328125,
+          "deltaY": 398.6796875,
+          "distance": 1903.0772783744878,
+          "positionRecord": {
+            "sequence": 8003,
+            "relativeMs": 74358,
+            "epoch": 1,
+            "tick": 150799,
+            "handle": 1084343,
+            "offset": 936,
+            "endOffset": 955,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 3178636,
+          "x": 18174.56640625,
+          "y": 30946.8828125,
+          "radius": 48.0,
+          "mob": {
+            "type": 77,
+            "rarity": 1,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7320,
+            "relativeMs": 68736,
+            "epoch": 1,
+            "tick": 150685,
+            "handle": 3178636,
+            "offset": 74,
+            "endOffset": 121,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": 2625.7412109375,
+          "deltaY": 943.65625,
+          "distance": 2790.1620069414594,
+          "positionRecord": {
+            "sequence": 8003,
+            "relativeMs": 74358,
+            "epoch": 1,
+            "tick": 150799,
+            "handle": 3178636,
+            "offset": 45,
+            "endOffset": 61,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1641028,
+          "x": 12478.34375,
+          "y": 30310.58203125,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7956,
+            "relativeMs": 73934,
+            "epoch": 1,
+            "tick": 150793,
+            "handle": 1641028,
+            "offset": 651,
+            "endOffset": 698,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3070.4814453125,
+          "deltaY": 307.35546875,
+          "distance": 3085.8262572897506,
+          "positionRecord": {
+            "sequence": 8003,
+            "relativeMs": 74358,
+            "epoch": 1,
+            "tick": 150799,
+            "handle": 1641028,
+            "offset": 725,
+            "endOffset": 744,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1870544,
+          "x": 12514.5849609375,
+          "y": 28843.525390625,
+          "radius": 40.0,
+          "mob": {
+            "type": 77,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 7936,
+            "relativeMs": 73788,
+            "epoch": 1,
+            "tick": 150790,
+            "handle": 1870544,
+            "offset": 670,
+            "endOffset": 717,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3034.240234375,
+          "deltaY": -1159.701171875,
+          "distance": 3248.310423581512,
+          "positionRecord": {
+            "sequence": 8003,
+            "relativeMs": 74358,
+            "epoch": 1,
+            "tick": 150799,
+            "handle": 1870544,
+            "offset": 822,
+            "endOffset": 841,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": false
+        },
+        {
+          "handle": 1049754,
+          "x": 12382.2626953125,
+          "y": 29092.71875,
+          "radius": 40.0,
+          "mob": {
+            "type": 67,
+            "rarity": 0,
+            "flags": 0
+          },
+          "fullRecord": {
+            "sequence": 8003,
+            "relativeMs": 74358,
+            "epoch": 1,
+            "tick": 150799,
+            "handle": 1049754,
+            "offset": 273,
+            "endOffset": 320,
+            "boundary": "entity-block-cursor"
+          },
+          "deltaX": -3166.5625,
+          "deltaY": -910.5078125,
+          "distance": 3294.866088785671,
+          "positionRecord": {
+            "sequence": 8003,
+            "relativeMs": 74358,
+            "epoch": 1,
+            "tick": 150799,
+            "handle": 1049754,
+            "offset": 273,
+            "endOffset": 320,
+            "boundary": "entity-block-cursor"
+          },
+          "fullInThisPacket": true
+        }
+      ]
+    }
+  ],
+  "video": {
+    "file": "canvas/8084b99d-2602-42ee-9ac9-e87f72984c12.webm",
+    "width": 3728,
+    "height": 1760,
+    "startRelativeMs": 65176.39990234375,
+    "inspectRelativeMs": 74000,
+    "seekSeconds": 8.82360009765625
+  },
+  "conclusion": "Ordinary unlit mobs receive full records and continuing position updates outside the player's light circle; transmission is consistent with viewport AOI, not illumination-only filtering.",
+  "limitations": [
+    "Selected early Pyramid packets, not a census of the complete 45-minute recording.",
+    "Every retained witness has a complete entity-block cursor walk, explicit same-packet camera XY and explicit same-packet mob XY; earlier partial full-layout coverage is not treated as absence.",
+    "The video establishes the visible light mask; distance from the camera alone cannot exclude other players, drops, portals or Bulbs as light sources.",
+    "A full record proves transmission, not entity birth or an exact AOI entry boundary.",
+    "This distinguishes illumination from transmission; it does not recover exact official viewport constants or prove that every entity category uses identical rules."
+  ]
+}
